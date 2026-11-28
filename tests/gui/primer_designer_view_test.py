@@ -2170,6 +2170,18 @@ def test_designer_1d_scroll_and_error_clearing() -> None:
             form.min_len_input.error == "Minimum length must be greater than 0."
         )
 
+        # Signed positive int ("+2") rejected by isdigit() must remain an error
+        form.min_len_input.value = "+2"
+        form.min_len_input.error = "Minimum length must be a positive integer."
+        form.dna_input.value = "ACGTA"
+        form._on_dna_change(
+            MagicMock(spec=ft.ControlEvent, control=form.dna_input)
+        )
+        assert (
+            form.min_len_input.error
+            == "Minimum length must be a positive integer."
+        )
+
         # Unchecking template filter clears general error banner
         form.filter_dna_checkbox.value = True
         form.max_binding_sites_input.error = (

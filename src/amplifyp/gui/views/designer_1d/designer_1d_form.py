@@ -131,7 +131,9 @@ class Designer1DForm(BaseDesignerForm):
         dna_raw = self.dna_input.value or ""
         cleaned = clean_sequence(dna_raw)
         self.length_display.value = str(len(cleaned))
-        if self._clear_stale_min_len_error(cleaned, self.min_len_input):
+        if self._clear_stale_min_len_error(
+            cleaned, self.min_len_input, digits_only=True
+        ):
             self._update_page()
         self._clear_field_error(e)
 

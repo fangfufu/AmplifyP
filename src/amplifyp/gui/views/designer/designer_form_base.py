@@ -287,13 +287,18 @@ class BaseDesignerForm(ft.Column):  # type: ignore[misc]
         self.error_text.value = ""
 
     def _clear_stale_min_len_error(
-        self, cleaned_seq: str, min_len_input: ft.TextField
+        self,
+        cleaned_seq: str,
+        min_len_input: ft.TextField,
+        *,
+        digits_only: bool = False,
     ) -> bool:
         """Clear min-length error when updated DNA covers the entered length.
 
         Args:
             cleaned_seq: Cleaned candidate primer sequence.
             min_len_input: Corresponding minimum-length TextField.
+            digits_only: Whether to require ``isdigit()`` like the 1D form.
 
         Returns:
             True if an existing min-length error was cleared.
@@ -301,6 +306,8 @@ class BaseDesignerForm(ft.Column):  # type: ignore[misc]
         if not min_len_input.error:
             return False
         raw_min = (min_len_input.value or "").strip()
+        if digits_only and not raw_min.isdigit():
+            return False
         try:
             min_len = int(raw_min)
         except ValueError:
