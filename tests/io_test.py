@@ -404,19 +404,27 @@ def test_reaction_input_add_primer() -> None:
     assert len(ri.primers) == 1
     assert ri.primers[0]["active"] is True
 
-    # Blank existing name gets filled when matched by sequence
+    # Blank existing name gets filled and deduplicated against existing names
     ri.primers.append({"name": "", "seq": "TTTTGGGG", "active": False})
     assert ri.add_primer("Filled Name", "TTTTGGGG") == (False, "Filled Name")
     assert ri.primers[1]["name"] == "Filled Name"
     assert ri.primers[1]["active"] is True
 
+    ri.primers.append({"name": "", "seq": "GGGGTTTT", "active": False})
+    assert ri.add_primer("2D Fwd (8 nt)", "GGGGTTTT") == (
+        False,
+        "2D Fwd (8 nt) (2)",
+    )
+    assert ri.primers[2]["name"] == "2D Fwd (8 nt) (2)"
+    assert ri.primers[2]["active"] is True
+
     # Same name with a distinct sequence gets numbered suffix
     assert ri.add_primer("2D Fwd (8 nt)", "CCCCAAAA") == (
         True,
-        "2D Fwd (8 nt) (2)",
+        "2D Fwd (8 nt) (3)",
     )
     assert ri.primers[-1] == {
-        "name": "2D Fwd (8 nt) (2)",
+        "name": "2D Fwd (8 nt) (3)",
         "seq": "CCCCAAAA",
         "active": True,
     }

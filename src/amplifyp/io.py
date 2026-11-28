@@ -482,24 +482,28 @@ class ReactionInput:
             or clean_sequence(str(p.get("seq") or ""))
         ]
 
+        def _allocate_unique_name() -> str:
+            existing_names = {
+                str(p.get("name") or "").strip() for p in self.primers
+            }
+            candidate = base_name
+            suffix = 2
+            while candidate in existing_names:
+                candidate = f"{base_name} ({suffix})"
+                suffix += 1
+            return candidate
+
         for p in self.primers:
             if clean_sequence(str(p.get("seq", ""))).upper() == clean_seq_upper:
                 if active:
                     p["active"] = True
                 existing_name = str(p.get("name") or "").strip()
                 if not existing_name:
-                    p["name"] = base_name
-                    existing_name = base_name
+                    existing_name = _allocate_unique_name()
+                    p["name"] = existing_name
                 return False, existing_name
 
-        existing_names = {
-            str(p.get("name") or "").strip() for p in self.primers
-        }
-        final_name = base_name
-        suffix = 2
-        while final_name in existing_names:
-            final_name = f"{base_name} ({suffix})"
-            suffix += 1
+        final_name = _allocate_unique_name()
 
         self.primers.append(
             {"name": final_name, "seq": clean_seq, "active": active}
