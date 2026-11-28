@@ -823,3 +823,49 @@ def test_gui_controller_run_pcr_methods(tmp_path: Path) -> None:
         m_path.return_value = tmp_path / "last_state.yaml"
         save_last_state(controller)
     controller.input_view.sync_to_state.assert_not_called()
+
+
+def test_on_settings_change_skips_sync_when_input_view_dirty() -> None:
+    """Test on_settings_change avoids syncing stale Input view rows."""
+    mock_page = MagicMock(spec=ft.Page)
+    mock_page.web = False
+    mock_page.window = MagicMock()
+    mock_page.controls = []
+
+    controller = GUIController(page=mock_page)
+    controller.initialise(load_settings=False)
+    controller.input_data.primers = [
+        {"name": "P1", "seq": "ATGC", "active": True}
+    ]
+    controller.input_view_dirty = True
+    controller.view_container.content = controller.settings_view
+
+    with (
+        patch.object(controller.input_view, "sync_to_state") as mock_sync,
+        patch.object(
+            controller,
+            "update_pcr_button_state",
+            wraps=controller.update_pcr_button_state,
+        ) as mock_update_btn,
+        patch.object(controller.settings, "save_to_local"),
+        patch.object(controller.settings_view, "update_ui"),
+    ):
+        controller.on_settings_change()
+        mock_update_btn.assert_called_once_with(sync=False, update_page=False)
+        mock_sync.assert_not_called()
+
+    controller.input_view_dirty = False
+    controller.view_container.content = controller.input_view
+    with (
+        patch.object(controller.input_view, "sync_to_state") as mock_sync,
+        patch.object(controller.input_view, "update_ui"),
+        patch.object(
+            controller,
+            "update_pcr_button_state",
+            wraps=controller.update_pcr_button_state,
+        ) as mock_update_btn,
+        patch.object(controller.settings, "save_to_local"),
+    ):
+        controller.on_settings_change()
+        mock_update_btn.assert_called_once_with(sync=True, update_page=False)
+        mock_sync.assert_called_once_with()

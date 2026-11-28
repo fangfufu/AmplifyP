@@ -405,7 +405,9 @@ class GUIController:
         if active_view == self.settings_view:
             self.settings_view.update_ui()
 
-        self.update_pcr_button_state(update_page=False)
+        self.update_pcr_button_state(
+            sync=not self.input_view_dirty, update_page=False
+        )
         self.settings.save_to_local(self.page)
 
         if active_view == self.designer_view:
