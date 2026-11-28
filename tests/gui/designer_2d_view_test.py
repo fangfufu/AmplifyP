@@ -2232,6 +2232,15 @@ def test_designer_2d_scroll_and_error_clearing() -> None:
         )
         assert form.rev_min_len_input.error == "Must be > 0"
 
+        # Reverse DNA lengthening clears stale min-length error and updates page
+        form.rev_min_len_input.value = "8"
+        form.rev_min_len_input.error = "Exceeds sequence length (4)"
+        form.rev_dna_input.value = "ATGCGTACGT"
+        form._on_rev_dna_change(
+            MagicMock(spec=ft.ControlEvent, control=form.rev_dna_input)
+        )
+        assert form.rev_min_len_input.error is None
+
         # 3. Unchecking template filter clears error banner and max field error
         form.filter_dna_checkbox.value = True
         form.max_amplicons_input.error = "Must be > 0"

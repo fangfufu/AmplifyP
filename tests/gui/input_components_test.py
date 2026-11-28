@@ -913,6 +913,21 @@ async def test_input_additional_branches() -> None:
             on_update_highlights=MagicMock(),
         )
 
+        # Primer info panel Tm calculation exception handling
+        with patch.object(
+            info_panel.settings,
+            "resolve_primer_tm_display",
+            side_effect=ValueError("Tm fail"),
+        ):
+            info_panel.update_panel(
+                focused_idx=0,
+                input_data=input_data,
+                app_page=page,
+                on_update_highlights=MagicMock(),
+            )
+            assert info_panel.info_stats_text.value is not None
+            assert "Tm = N/A" in info_panel.info_stats_text.value
+
         # Primer info panel calculation exception handling
         # (outer try/except block)
         with patch(
@@ -2223,3 +2238,12 @@ def test_update_line_numbers_escaped_and_non_ascii_fallback() -> None:
     ti.template_sequence.value = "AC\u00a0GT\nTGCA"
     update_line_numbers(ti, update=False)
     assert ti.line_numbers_text.value == "0\n4"
+
+
+def test_format_variant_count_rounding_carryover() -> None:
+    """Test _format_variant_count when mantissa rounds up to 10.0."""
+    from amplifyp.gui.views.input.primer.row import _format_variant_count
+
+    assert _format_variant_count(9_999_000) == "1.00e+07"
+    assert _format_variant_count(1_234_567) == "1.23e+06"
+    assert _format_variant_count(500) == "500"
