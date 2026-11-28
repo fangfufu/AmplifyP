@@ -27,6 +27,7 @@ from amplifyp.melting import (
     IUPAC_BASES,
     TmMethod,
     TmRange,
+    _calculate_tm_sl_owczarzy_core,
     calculate_tm,
     calculate_tm_lander_amplify4,
     calculate_tm_range,
@@ -608,4 +609,13 @@ def test_calculate_tm_range_edge_cases_and_methods() -> None:
             max_tm=42.0,
             is_approximate=False,
             variant_count=1,
+        )
+
+
+def test_calculate_tm_sl_owczarzy_core_short_and_unknown_dinuc() -> None:
+    """Test _calculate_tm_sl_owczarzy_core on length < 2 and unknown dinuc."""
+    assert _calculate_tm_sl_owczarzy_core("A", GLOBAL_TM_SETTINGS) == 0.0
+    with patch("amplifyp.melting._IUPAC_NN_THERMO_DATA_TUPLE", {}):
+        assert isinstance(
+            _calculate_tm_sl_owczarzy_core("ANA", GLOBAL_TM_SETTINGS), float
         )

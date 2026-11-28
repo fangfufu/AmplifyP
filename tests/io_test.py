@@ -428,3 +428,25 @@ def test_reaction_input_add_primer() -> None:
         "seq": "CCCCAAAA",
         "active": True,
     }
+
+    # Duplicate sequence with active=False preserves existing active=False
+    ri.primers[0]["active"] = False
+    assert ri.add_primer("Another", "ATGCGCAT", active=False) == (
+        False,
+        "2D Fwd (8 nt)",
+    )
+    assert ri.primers[0]["active"] is False
+
+
+def test_io_csv_empty_extra_and_project_state_edge_branches() -> None:
+    """Test CSV empty 3rd column and ProjectState null input / no settings."""
+    parsed = parse_primers_from_text("ATGC,P1,\n")
+    assert parsed == [{"name": "P1", "seq": "ATGC", "active": True}]
+
+    state = ProjectState.from_dict({"input": None})
+    assert state.input.template == ""
+    assert state.input.primers == []
+
+    dumped = state.to_dict(include_settings=False)
+    assert "input" in dumped
+    assert "settings" not in dumped
