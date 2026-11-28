@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.32.0](https://github.com/fangfufu/AmplifyP/compare/v1.31.2...v1.32.0) (2026-11-28)
+
+
+### Features
+
+* **designer:** add send-to-input primer buttons ([2f4d574](https://github.com/fangfufu/AmplifyP/commit/2f4d5741b6519d1f8cf715577c061a50d5760e2a))
+* **designer:** use copy and add buttons in 1D ([34795c8](https://github.com/fangfufu/AmplifyP/commit/34795c83f4fb0d44a4b594d0c3cc5d82d434c290))
+* **gui:** display IUPAC Tm ranges for primers ([349f42b](https://github.com/fangfufu/AmplifyP/commit/349f42ba48d90adf17c8c16c29b020e0b314d9cd))
+* **gui:** display max Tm for degenerate primers ([65f1119](https://github.com/fangfufu/AmplifyP/commit/65f1119f8d7afda018f5d582c53cca7f535da9fa))
+* **io:** add ReactionInput.add_primer method ([47b4043](https://github.com/fangfufu/AmplifyP/commit/47b40435224faae619f919eb58320b09ed2e4f9c))
+* **melting:** support IUPAC bases in default Tm ([3b592bc](https://github.com/fangfufu/AmplifyP/commit/3b592bca184baac2daaa90c0932705db0ef1dfe2))
+
+
+### Bug Fixes
+
+* **designer:** align template filter row margins ([87f60fd](https://github.com/fangfufu/AmplifyP/commit/87f60fd1fb47cb40bcacfde17c6b6e52a33732e5))
+* **designer:** prevent clipping and stale errors ([c995cfa](https://github.com/fangfufu/AmplifyP/commit/c995cfa613e777131dc6e5c1e82298b1fbbd4667))
+* **designer:** wrap 1D card badges cleanly ([076837e](https://github.com/fangfufu/AmplifyP/commit/076837edfff811b94de0e7a162052c72723fe74f))
+* **gui:** avoid overwriting dirty input state ([5821a20](https://github.com/fangfufu/AmplifyP/commit/5821a20b68d27fa46d2501002c69ed97e560c065))
+* **gui:** defer inactive designer view updates ([cc48113](https://github.com/fangfufu/AmplifyP/commit/cc481131c2541ad10eab57254fc921d4331db836))
+* **gui:** keep invalid 1D min length error ([ff6841f](https://github.com/fangfufu/AmplifyP/commit/ff6841f62ad907d1d697a51bd5f2a1af0a1cddd2))
+* **gui:** restore PrimerRow Tm column visibility ([6711600](https://github.com/fangfufu/AmplifyP/commit/67116001b60013f91a896f9006117f3c711717d4))
+* **gui:** skip syncing dirty input view on save ([2fcc9a4](https://github.com/fangfufu/AmplifyP/commit/2fcc9a4d04948bc15ffe4c5983b5a3efb1b2a63c))
+* **io:** deduplicate filled unnamed primer name ([90a5c1a](https://github.com/fangfufu/AmplifyP/commit/90a5c1ad55ba4aa437b37678527eb25d64724a7f))
+
+
+### Code Refactoring
+
+* **designer:** share primer action helpers ([76d1b1f](https://github.com/fangfufu/AmplifyP/commit/76d1b1f587a5539b28650403a6c46ceadd6bef13))
+
 ## [1.31.2](https://github.com/fangfufu/AmplifyP/compare/v1.31.1...v1.31.2) (2026-11-28)
 
 
