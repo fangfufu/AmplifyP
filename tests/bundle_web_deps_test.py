@@ -333,3 +333,54 @@ def test_bundle_fallback_symbol_fonts_extracts_and_caches(
             mod._bundle_fallback_symbol_fonts(dist_dir_2, font_cache_dir) == 1
         )
     assert (dist_dir_2 / "assets" / "fonts" / rel_b).is_file()
+
+
+def test_read_pyodide_metadata_fallbacks_and_errors(tmp_path: Path) -> None:
+    """Cover _default_cache_root, lockfile error, info fallback, and main()."""
+    mod = _load_bundle_module()
+
+    assert (
+        mod._default_cache_root() == Path.home() / ".flet" / "cache" / "pyodide"
+    )
+
+    missing_dir = tmp_path / "missing"
+    missing_dir.mkdir()
+    with pytest.raises(FileNotFoundError, match="Expected Pyodide lockfile"):
+        mod._read_pyodide_metadata(missing_dir)
+
+    # Fallback to info.version when package.json is absent
+    info_only_dir = tmp_path / "info_only"
+    info_only_dir.mkdir()
+    (info_only_dir / "pyodide-lock.json").write_text(
+        json.dumps(
+            {
+                "info": {"python": "3.14.0", "version": "0.29.3"},
+                "packages": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    pyodide_ver, python_ver, pkgs = mod._read_pyodide_metadata(info_only_dir)
+    assert pyodide_ver == "0.29.3"
+    assert python_ver == "3.14.0"
+    assert pkgs == {}
+
+    # Error when neither package.json nor info.version provides a version
+    no_ver_dir = tmp_path / "no_ver"
+    no_ver_dir.mkdir()
+    (no_ver_dir / "pyodide-lock.json").write_text(
+        json.dumps({"info": {"python": "3.14.0"}, "packages": {}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        RuntimeError, match="Could not determine Pyodide version"
+    ):
+        mod._read_pyodide_metadata(no_ver_dir)
+
+    # CLI main() delegates to bundle_web_dependencies with resolved dist_dir
+    with (
+        patch.object(sys, "argv", ["bundle_web_deps.py", str(tmp_path)]),
+        patch.object(mod, "bundle_web_dependencies") as mock_bundle,
+    ):
+        mod.main()
+        mock_bundle.assert_called_once_with(tmp_path.resolve())

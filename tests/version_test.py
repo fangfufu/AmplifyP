@@ -342,3 +342,95 @@ def test_get_sha_uses_checkout_root_independent_of_cwd(tmp_path: Any) -> None:
             mock_run.assert_not_called()
     finally:
         os.chdir(orig_cwd)
+
+
+def test_version_edge_branches(tmp_path: Any) -> None:
+    """Cover remaining branches in _get_sha and fetch_latest_release_version."""
+    from types import SimpleNamespace
+
+    # 1. amplifyp.git_sha with "unknown", js without __APP_SHA__ or "unknown",
+    #    subprocess returning empty stdout, and packed-refs with no match.
+    fake_git_sha = SimpleNamespace(GIT_SHA="unknown", GIT_FULL_SHA="unknown")
+    fake_js_no_attr = SimpleNamespace(window=SimpleNamespace())
+    fake_js_unknown = SimpleNamespace(
+        window=SimpleNamespace(__APP_SHA__="unknown")
+    )
+
+    packed_files = {
+        ".git/HEAD": "ref: refs/heads/missing\n",
+        ".git/packed-refs": (
+            "# comment\n"
+            "\n"
+            "^deadbeef\n"
+            "0123456789abcdef0123456789abcdef01234567 refs/heads/other\n"
+        ),
+    }
+
+    def packed_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        filename = str(file).replace("\\", "/")
+        for suffix, data in packed_files.items():
+            if filename.endswith(suffix):
+                return mock_open(read_data=data).return_value
+        raise FileNotFoundError(filename)
+
+    def packed_exists(path: str) -> bool:
+        norm = str(path).replace("\\", "/")
+        return norm.endswith((".git/HEAD", ".git/packed-refs"))
+
+    for js_mod in (fake_js_no_attr, fake_js_unknown):
+        with (
+            patch.dict(
+                sys.modules,
+                {
+                    "amplifyp.git_sha": fake_git_sha,
+                    "amplifyp.gui.git_sha": fake_git_sha,
+                    "js": js_mod,
+                },
+            ),
+            patch(
+                "subprocess.run",
+                return_value=MagicMock(returncode=0, stdout="   \n"),
+            ),
+            patch("os.path.exists", side_effect=packed_exists),
+            patch("builtins.open", side_effect=packed_open),
+        ):
+            assert _get_sha(full=False) == "unknown"
+
+    # 2. packed-refs absent when loose ref is missing
+    with (
+        patch.dict(
+            sys.modules,
+            {
+                "amplifyp.git_sha": None,
+                "amplifyp.gui.git_sha": None,
+                "js": None,
+            },
+        ),
+        patch("subprocess.run", side_effect=OSError),
+        patch(
+            "os.path.exists",
+            side_effect=lambda p: (
+                str(p).replace("\\", "/").endswith(".git/HEAD")
+            ),
+        ),
+        patch(
+            "builtins.open",
+            mock_open(read_data="ref: refs/heads/missing\n"),
+        ),
+    ):
+        assert _get_sha(full=False) == "unknown"
+
+    # 3. fetch_latest_release_version non-dict JSON and non-str tag_name
+    mock_resp = MagicMock()
+    mock_cm = MagicMock()
+    mock_cm.__enter__.return_value = mock_resp
+
+    mock_resp.read.return_value = json.dumps(["not", "a", "dict"]).encode(
+        "utf-8"
+    )
+    with patch("urllib.request.urlopen", return_value=mock_cm):
+        assert fetch_latest_release_version() is None
+
+    mock_resp.read.return_value = json.dumps({"tag_name": 123}).encode("utf-8")
+    with patch("urllib.request.urlopen", return_value=mock_cm):
+        assert fetch_latest_release_version() is None

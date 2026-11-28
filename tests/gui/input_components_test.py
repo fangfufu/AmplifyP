@@ -22,6 +22,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import flet as ft
 import pytest
 
+from amplifyp.dna import Primer
 from amplifyp.gui.colours import GUIColours
 from amplifyp.gui.settings import GUISettings
 from amplifyp.gui.user_data import GUIInput
@@ -383,6 +384,8 @@ def test_primer_row_components_and_events() -> None:
     row.seq_field.value = "ATGCATGCATGCATGC"
     row.update_tm(settings)
     assert row._row_gesture_detector in row.content.controls
+    assert row._row_gesture_detector.expand is True
+    assert row._row_content.expand is True
     first_tm = row.tm_text.value
     assert first_tm.endswith("°C")
 
@@ -391,12 +394,33 @@ def test_primer_row_components_and_events() -> None:
     assert row.tm_text.value != first_tm
     assert row._row_gesture_detector in row.content.controls
 
+    settings["tm_method"] = "SantaLucia 1998 / Owczarzy 2008 (Default)"
+    row.seq_field.value = "ACGTNNACGT"
+    row.update_tm(settings)
+    expected_range = settings.calculate_primer_tm_range(Primer("ACGTNNACGT"))
+    assert row.tm_text.value == f"{expected_range.max_tm:.1f}°C"
+    assert row.tm_container.tooltip is not None
+    assert row.tm_container.tooltip.startswith("Max Tm: ")
+    assert "range:" in row.tm_container.tooltip
+    assert "16 variants)" in row.tm_container.tooltip
+    assert row.tooltip is None
+
+    row.seq_field.value = "N" * 600
+    row.update_tm(settings)
+    assert row.tm_container.tooltip is not None
+    assert "approx. range:" in row.tm_container.tooltip
+
+    row.seq_field.value = "ATGCATGCATGCATGC"
+    row.update_tm(settings)
+    assert row.tm_container.tooltip is None
+
     row.seq_field.value = "NNNNNNNN"
     with patch.object(
         settings, "calculate_primer_tm", side_effect=KeyError("bad base")
     ):
         row.update_tm(settings)
     assert row.tm_text.value == "-"
+    assert row.tm_container.tooltip is None
 
     row.seq_field.value = "invalid sequence %%%"
     row.update_tm(settings)
@@ -888,6 +912,21 @@ async def test_input_additional_branches() -> None:
             app_page=page,
             on_update_highlights=MagicMock(),
         )
+
+        # Primer info panel Tm calculation exception handling
+        with patch.object(
+            info_panel.settings,
+            "resolve_primer_tm_display",
+            side_effect=ValueError("Tm fail"),
+        ):
+            info_panel.update_panel(
+                focused_idx=0,
+                input_data=input_data,
+                app_page=page,
+                on_update_highlights=MagicMock(),
+            )
+            assert info_panel.info_stats_text.value is not None
+            assert "Tm = N/A" in info_panel.info_stats_text.value
 
         # Primer info panel calculation exception handling
         # (outer try/except block)
@@ -2199,3 +2238,12 @@ def test_update_line_numbers_escaped_and_non_ascii_fallback() -> None:
     ti.template_sequence.value = "AC\u00a0GT\nTGCA"
     update_line_numbers(ti, update=False)
     assert ti.line_numbers_text.value == "0\n4"
+
+
+def test_format_variant_count_rounding_carryover() -> None:
+    """Test _format_variant_count when mantissa rounds up to 10.0."""
+    from amplifyp.gui.views.input.primer.row import _format_variant_count
+
+    assert _format_variant_count(9_999_000) == "1.00e+07"
+    assert _format_variant_count(1_234_567) == "1.23e+06"
+    assert _format_variant_count(500) == "500"

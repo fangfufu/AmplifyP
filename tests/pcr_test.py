@@ -188,6 +188,7 @@ def test_pcr_get_repliconf_and_collect_primer_bindings() -> None:
 def test_pcr_find_repliconf_fallback_scan() -> None:
     """Test _find_repliconf falls back to scanning amplicon_generator."""
     pcr = PCR(amplify4_linear_example)
+    pcr.add_primer(primer_1701)
     pcr.add_primer(primer_11bp)
     del pcr._primer_repliconfs[primer_11bp]
     found = pcr._find_repliconf(primer_11bp)

@@ -351,6 +351,21 @@ def test_core_settings_partial_overrides_and_bad_coercions() -> None:
     assert coerce_bool(1, False) is True
     assert coerce_bool(0, True) is False
     assert coerce_bool("maybe", True) is True
+    assert coerce_bool(object(), False) is False
+
+    from amplifyp.settings import LengthWiseWeightTbl
+
+    lw_ignored = LengthWiseWeightTbl.from_dict(
+        {
+            "match_weight_default": DEFAULT_MATCH_WEIGHTS.default_weight,
+            "match_weight_abc": 5.0,
+        },
+        "match_weight",
+        DEFAULT_MATCH_WEIGHTS,
+    )
+    assert lw_ignored.default_weight == pytest.approx(
+        DEFAULT_MATCH_WEIGHTS.default_weight
+    )
 
     pd_bad_int = PrimerDimerSettings.from_dict({"pd_min_overlap": "bad"})
     assert pd_bad_int.min_overlap == DEFAULT_PRIMER_DIMER_OVERLAP
@@ -418,6 +433,7 @@ def test_base_pair_weights_tbl_ascii_lut_invalidation_and_copy() -> None:
     # Multi-character uppercased key ('ß' -> 'SS') and >255 code point skipped
     tbl["ß", "A"] = 9.0
     tbl["\u0100", "A"] = 9.0
+    assert tbl["\u0100", "A"] == pytest.approx(9.0)
     assert tbl.ascii_lut[ord("a")][ord("A")] == pytest.approx(3.5)
     assert tbl.ascii_lut[ord("Z")][ord("t")] == pytest.approx(4.25)
     assert tbl_copy.ascii_lut[ord("A")][ord("A")] == pytest.approx(1.0)
