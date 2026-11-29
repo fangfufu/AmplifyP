@@ -289,8 +289,8 @@ def test_designer_2d_view_run_analysis_and_grid() -> None:
         "Forward: 10 nt, Reverse: 10 nt" in card._card_id
         or card.step == step_10_10
     )
-    # Dimer subcontainers on the active card default to 3 pairs
-    assert len(card.dimer_subcontainers.controls) == 3
+    # Dimer subcontainers on the active card default to 4 pairs
+    assert len(card.dimer_subcontainers.controls) == 4
     labels_default = [
         cast(
             ft.Text,
@@ -305,14 +305,15 @@ def test_designer_2d_view_run_analysis_and_grid() -> None:
         "Forward Self-Dimer (Fwd-Fwd)",
         "Reverse Self-Dimer (Rev-Rev)",
         "Forward-Reverse Cross-Dimer (Fwd-Rev)",
+        "Reverse-Forward Cross-Dimer (Rev-Fwd)",
     ]
 
-    # Enabling setting and calling update_ui updates active card's
-    # subcontainers to 4 pairs
-    card.settings["designer_2d_show_rev_fwd"] = True
+    # Disabling setting and calling update_ui updates active card's
+    # subcontainers to 3 pairs
+    card.settings["designer_2d_show_rev_fwd"] = False
     view.update_ui()
-    assert len(card.dimer_subcontainers.controls) == 4
-    labels_enabled = [
+    assert len(card.dimer_subcontainers.controls) == 3
+    labels_disabled = [
         cast(
             ft.Text,
             cast(
@@ -322,17 +323,16 @@ def test_designer_2d_view_run_analysis_and_grid() -> None:
         ).value
         for col in card.dimer_subcontainers.controls
     ]
-    assert labels_enabled == [
+    assert labels_disabled == [
         "Forward Self-Dimer (Fwd-Fwd)",
         "Reverse Self-Dimer (Rev-Rev)",
         "Forward-Reverse Cross-Dimer (Fwd-Rev)",
-        "Reverse-Forward Cross-Dimer (Rev-Fwd)",
     ]
 
-    # Disabling setting and calling card.update_ui reverts to 3 pairs
-    card.settings["designer_2d_show_rev_fwd"] = False
+    # Enabling setting and calling card.update_ui restores 4 pairs
+    card.settings["designer_2d_show_rev_fwd"] = True
     card.update_ui()
-    assert len(card.dimer_subcontainers.controls) == 3
+    assert len(card.dimer_subcontainers.controls) == 4
 
 
 def test_designer_2d_view_clear_all() -> None:
@@ -469,13 +469,29 @@ def test_designer_2d_tile_in_settings_view() -> None:
     assert settings["designer_2d_colour_scheme"] == "Traffic Light"
 
     assert settings_view.set_designer_2d_show_rev_fwd is not None
-    assert settings_view.set_designer_2d_show_rev_fwd.value is False
-    settings_view.set_designer_2d_show_rev_fwd.value = True
+    assert settings_view.set_designer_2d_show_rev_fwd.value is True
+    settings_view.set_designer_2d_show_rev_fwd.value = False
     mock_event_cb = MagicMock()
     mock_event_cb.control = settings_view.set_designer_2d_show_rev_fwd
     settings_view._on_change_handler(mock_event_cb)
 
-    assert settings["designer_2d_show_rev_fwd"] is True
+    assert settings["designer_2d_show_rev_fwd"] is False
+
+    assert settings_view.set_designer_2d_show_tm is not None
+    assert settings_view.set_designer_2d_show_tm.value is True
+    settings_view.set_designer_2d_show_tm.value = False
+    mock_event_tm = MagicMock()
+    mock_event_tm.control = settings_view.set_designer_2d_show_tm
+    settings_view._on_change_handler(mock_event_tm)
+    assert settings["designer_2d_show_tm"] is False
+
+    assert settings_view.set_designer_2d_show_pct_at is not None
+    assert settings_view.set_designer_2d_show_pct_at.value is True
+    settings_view.set_designer_2d_show_pct_at.value = False
+    mock_event_at = MagicMock()
+    mock_event_at.control = settings_view.set_designer_2d_show_pct_at
+    settings_view._on_change_handler(mock_event_at)
+    assert settings["designer_2d_show_pct_at"] is False
 
 
 def test_designer_2d_view_save_and_load_parameters() -> None:
@@ -1728,6 +1744,30 @@ def test_designer_2d_view_update_ui_refreshes_theme_and_cards() -> None:
         )
         assert seq_field.text_style is not None
         assert seq_field.text_style.font_family == "Consolas"
+
+        # Toggle Tm off and % AT on via settings and refresh via update_ui()
+        settings["designer_2d_show_tm"] = False
+        settings["designer_2d_show_pct_at"] = True
+        view.update_ui()
+        toggled_fwd_badges = (
+            card.primer_info_section.content.controls[0]
+            .controls[0]
+            .controls[1]
+            .controls
+        )
+        assert len(toggled_fwd_badges) == 1
+        assert "% AT:" in toggled_fwd_badges[0].content.value
+
+        # Turn both off
+        settings["designer_2d_show_pct_at"] = False
+        view.update_ui()
+        empty_fwd_badges = (
+            card.primer_info_section.content.controls[0]
+            .controls[0]
+            .controls[1]
+            .controls
+        )
+        assert len(empty_fwd_badges) == 0
 
         first_diag = (
             card.dimer_subcontainers.controls[0]

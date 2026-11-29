@@ -103,7 +103,9 @@ class GUISettings:
             "show_primer_temperature": False,
             "tm_colour_scheme": "None",
             "designer_2d_colour_scheme": "Blue-Orange",
-            "designer_2d_show_rev_fwd": False,
+            "designer_2d_show_rev_fwd": True,
+            "designer_2d_show_tm": True,
+            "designer_2d_show_pct_at": True,
             "log_level_amplifyp": "INFO",
             "log_level_flet": "INFO",
             "log_console_enabled": True,
@@ -119,9 +121,9 @@ class GUISettings:
             "primer_info_panel_position": "bottom",
             "primer_info_panel_fixed_height": False,
             "primer_info_panel_height": 260,
-            "auto_activate_new_valid_primer": False,
+            "auto_activate_new_valid_primer": True,
             "designer_1d_show_tm": True,
-            "designer_1d_show_pct_at": False,
+            "designer_1d_show_pct_at": True,
             "pcr_amplicon_ranking": "Position, then length",
             "pcr_relative_q_score": True,
             "pcr_primer_label_orientation": "Horizontal",
@@ -236,8 +238,14 @@ class GUISettings:
                     value = float(value)
                 except (ValueError, TypeError):
                     pass
-        self._settings[key] = value
-        self._invalidate_caches()
+        unchanged = (
+            key in self._settings
+            and type(self._settings[key]) is type(value)
+            and self._settings[key] == value
+        )
+        if not unchanged:
+            self._settings[key] = value
+            self._invalidate_caches()
         if key == "colour_deficient":
             val = value
             if isinstance(val, str):

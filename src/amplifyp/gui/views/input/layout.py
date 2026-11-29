@@ -22,6 +22,7 @@ import flet as ft  # type: ignore[import-not-found, unused-ignore]
 
 def on_pan_update(input_view: Any, e: ft.DragUpdateEvent) -> None:
     """Handle resizing the bottom (right) container via the divider."""
+    ft.context.disable_auto_update()
     page_width = input_view.app_page.width
     if isinstance(page_width, (int, float)) and page_width > 0:
         delta_x = getattr(e.local_delta, "x", 0.0) if e.local_delta else 0.0
@@ -43,6 +44,7 @@ def on_pan_update(input_view: Any, e: ft.DragUpdateEvent) -> None:
 
 def on_pan_end(input_view: Any, _e: ft.DragEndEvent) -> None:
     """Handle finishing the drag of the main layout divider."""
+    ft.context.disable_auto_update()
     page_width = input_view.app_page.width
     if isinstance(page_width, (int, float)) and page_width > 0:
         panel_width = page_width * input_view.right_fraction

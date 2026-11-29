@@ -24,6 +24,8 @@ import flet as ft
 
 from amplifyp.io import parse_primer_clipboard_text
 
+from .validation import should_auto_activate_primer
+
 logger = logging.getLogger(__name__)
 
 __all__ = [
@@ -108,8 +110,13 @@ async def paste_primers_click(primer_input: Any, _e: ft.Event | None) -> None:
         primers.clear()
         insert_idx = 0
 
+    auto_activate = primer_input.settings.get(
+        "auto_activate_new_valid_primer", True
+    )
     for i, new_p in enumerate(parsed):
-        new_p["active"] = False
+        new_p["active"] = auto_activate and should_auto_activate_primer(
+            str(new_p.get("name") or ""), str(new_p.get("seq") or "")
+        )
         primers.insert(insert_idx + i, new_p)
 
     primer_input.selected_indices = set(

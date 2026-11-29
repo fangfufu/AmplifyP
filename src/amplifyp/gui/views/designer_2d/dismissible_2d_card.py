@@ -30,6 +30,7 @@ from amplifyp.gui.utils.data_helpers import create_overlapped_sequence_view
 from amplifyp.gui.views.designer.designer_card_helpers import (
     build_primer_summary_row,
     create_badge,
+    is_setting_enabled,
 )
 from amplifyp.gui.views.pcr.dismissible_detail_card import DismissibleDetailCard
 from amplifyp.primer_designer_2d import PrimerDimers2D
@@ -271,9 +272,9 @@ class Dismissible2DCard(DismissibleDetailCard):
             ("Forward-Reverse Cross-Dimer (Fwd-Rev)", self.step.fwd_rev),
         ]
 
-        show_rev_fwd = self.settings.get("designer_2d_show_rev_fwd", False)
-        if isinstance(show_rev_fwd, str):
-            show_rev_fwd = show_rev_fwd.lower() in ("true", "1", "yes")
+        show_rev_fwd = is_setting_enabled(
+            self.settings.get("designer_2d_show_rev_fwd", True)
+        )
         if show_rev_fwd:
             dimer_pairs.append(
                 ("Reverse-Forward Cross-Dimer (Rev-Fwd)", self.step.rev_fwd)

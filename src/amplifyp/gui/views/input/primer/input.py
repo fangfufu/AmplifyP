@@ -27,7 +27,10 @@ from amplifyp.gui.colours import GUIColours
 from amplifyp.gui.settings import GUISettings
 from amplifyp.gui.user_data import GUIInput
 from amplifyp.gui.utils.data_helpers import clean_sequence
-from amplifyp.gui.utils.gui_helpers import NotificationHelper
+from amplifyp.gui.utils.gui_helpers import (
+    NotificationHelper,
+    is_control_mounted,
+)
 
 from .action_controller import PrimerActionController
 from .coordinator import PrimerCoordinator
@@ -255,7 +258,8 @@ class PrimerInput(ft.Container):  # type: ignore[misc]
             )
         if update:
             try:
-                self.update()
+                if is_control_mounted(self):
+                    self.update()
             except RuntimeError:
                 pass
 
@@ -314,17 +318,12 @@ class PrimerInput(ft.Container):  # type: ignore[misc]
 
         inner_column = cast(ft.Column, self.primer_list_container.content)
         inner_column.controls[0] = self.primer_header
-        try:
-            if self.primer_list_container.page:
-                self.primer_list_container.update()
-        except RuntimeError:
-            logger.debug("Container page detached, skipping update")
 
         self.primers_list.update_list_ui()
         self._update_delete_button_disabled_state()
         self._update_header_buttons_state()
         try:
-            if self.page:
+            if is_control_mounted(self):
                 self.update()
         except RuntimeError:
             pass
@@ -344,7 +343,7 @@ class PrimerInput(ft.Container):  # type: ignore[misc]
                 self.reverse_complement_button,
             ):
                 try:
-                    if btn.page:
+                    if is_control_mounted(btn):
                         btn.update()
                 except RuntimeError:
                     pass
@@ -378,20 +377,29 @@ class PrimerInput(ft.Container):  # type: ignore[misc]
             else:
                 target_active = True
 
+        any_changed = False
         for row in self.primers_list.controls:
             if isinstance(row, PrimerRow) and row.data is not None:
                 idx = row.data
                 if idx < len(primers):
                     if target_active:
-                        if not row.checkbox.disabled:
+                        if not row.checkbox.disabled and not row.checkbox.value:
                             row.checkbox.value = True
-                    else:
+                            any_changed = True
+                    elif row.checkbox.value:
                         row.checkbox.value = False
+                        any_changed = True
 
         self._prev_header_checkbox_value = cb_value
         self.on_change_handler(e)
+        if any_changed:
+            try:
+                if is_control_mounted(self.primers_list):
+                    self.primers_list.update()
+            except RuntimeError:
+                pass
 
-    def _update_header_checkbox_state(self) -> None:
+    def _update_header_checkbox_state(self, update: bool = True) -> None:
         """Update the header checkbox to reflect the current primer states."""
         primers = self.input_data.primers
         target_primers = [
@@ -402,16 +410,22 @@ class PrimerInput(ft.Container):  # type: ignore[misc]
             or clean_sequence(str(p.get("seq", ""))).strip()
         ]
         if not target_primers:
-            self.all_primers_checkbox.value = None
+            new_val: bool | None = None
         elif all(p.get("active", True) for p in target_primers):
-            self.all_primers_checkbox.value = True
+            new_val = True
         elif all(not p.get("active", True) for p in target_primers):
-            self.all_primers_checkbox.value = False
+            new_val = False
         else:
-            self.all_primers_checkbox.value = None
-        self._prev_header_checkbox_value = self.all_primers_checkbox.value
-        if self.app_page:
-            self.app_page.update()
+            new_val = None
+        changed = self.all_primers_checkbox.value != new_val
+        self.all_primers_checkbox.value = new_val
+        self._prev_header_checkbox_value = new_val
+        if update and changed:
+            try:
+                if is_control_mounted(self.all_primers_checkbox):
+                    self.all_primers_checkbox.update()
+            except RuntimeError:
+                pass
 
     def validate_for_run(self) -> bool:
         """Enforce validation on active primers for running PCR/dimer analysis.
@@ -449,9 +463,15 @@ class PrimerInput(ft.Container):  # type: ignore[misc]
         """Find indices of primers with duplicate names or sequences."""
         return self.coordinator.get_duplicate_indices()
 
-    def _update_row_highlights(self, only_changed: bool = False) -> None:
+    def _update_row_highlights(
+        self,
+        only_changed: bool = False,
+        extra_dirty_rows: list[PrimerRow] | None = None,
+    ) -> None:
         """Update background colours of all row containers."""
-        self.primers_list.update_row_highlights(only_changed=only_changed)
+        self.primers_list.update_row_highlights(
+            only_changed=only_changed, extra_dirty_rows=extra_dirty_rows
+        )
         self._update_header_buttons_state()
 
     def _update_primer_info_panel(self) -> None:
@@ -462,7 +482,7 @@ class PrimerInput(ft.Container):  # type: ignore[misc]
             self.focused_primer_index = None
             self.primer_info_divider.visible = self.primer_info_panel.visible
             try:
-                if self.primer_info_divider.page:
+                if is_control_mounted(self.primer_info_divider):
                     self.primer_info_divider.update()
             except RuntimeError:
                 pass
@@ -481,7 +501,7 @@ class PrimerInput(ft.Container):  # type: ignore[misc]
         )
         self.primer_info_divider.visible = self.primer_info_panel.visible
         try:
-            if self.primer_info_divider.page:
+            if is_control_mounted(self.primer_info_divider):
                 self.primer_info_divider.update()
         except RuntimeError:
             pass
@@ -539,7 +559,7 @@ class PrimerInput(ft.Container):  # type: ignore[misc]
         self.primer_header.down_button.disabled = down_disabled
 
         try:
-            if self.primer_header.page:
+            if is_control_mounted(self.primer_header):
                 self.primer_header.update()
         except RuntimeError:
             logger.debug("Header page detached, skipping update")

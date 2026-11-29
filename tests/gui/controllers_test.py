@@ -869,3 +869,100 @@ def test_on_settings_change_skips_sync_when_input_view_dirty() -> None:
         controller.on_settings_change()
         mock_update_btn.assert_called_once_with(sync=True, update_page=False)
         mock_sync.assert_called_once_with()
+
+
+def test_settings_view_change_saves_only_changed_keys() -> None:
+    """Single setting changes save only changed keys and skip full refresh."""
+    mock_page = MagicMock(spec=ft.Page)
+    mock_page.web = True
+    mock_page.window = MagicMock()
+    mock_page.controls = []
+
+    controller = GUIController(page=mock_page)
+    controller.initialise(load_settings=False)
+    controller.view_container.content = controller.settings_view
+
+    with (
+        patch.object(controller.settings, "save_to_local") as mock_save,
+        patch.object(
+            controller.settings_view, "_reconfigure_logging"
+        ) as mock_log,
+        patch.object(controller.settings_view, "update_ui") as mock_ui,
+        patch.object(controller, "apply_theme") as mock_theme,
+    ):
+        # Toggle show_primer_temperature -> saves only that key, skips theme/log
+        controller.settings_view.set_show_primer_temperature.value = True
+        ev = MagicMock()
+        ev.control = controller.settings_view.set_show_primer_temperature
+        controller.settings_view._on_change_handler(ev)
+
+        mock_save.assert_called_once_with(
+            mock_page, keys=("show_primer_temperature",)
+        )
+        mock_log.assert_not_called()
+        mock_ui.assert_not_called()
+        mock_theme.assert_not_called()
+
+        # Select tm_colour_scheme -> saves only that key
+        mock_save.reset_mock()
+        controller.settings_view.set_tm_colour_scheme.value = "Traffic Light"
+        ev_scheme = MagicMock()
+        ev_scheme.control = controller.settings_view.set_tm_colour_scheme
+        controller.settings_view._on_change_handler(ev_scheme)
+
+        mock_save.assert_called_once_with(mock_page, keys=("tm_colour_scheme",))
+        mock_log.assert_not_called()
+        mock_ui.assert_not_called()
+        mock_theme.assert_not_called()
+
+        # Changing log setting reconfigures logging and refreshes Settings UI
+        mock_save.reset_mock()
+        log_ctrl = controller.settings_view.settings_map["log_level_amplifyp"]
+        log_ctrl.value = "DEBUG"
+        ev_log = MagicMock()
+        ev_log.control = log_ctrl
+        controller.settings_view._on_change_handler(ev_log)
+
+        mock_save.assert_called_once_with(
+            mock_page, keys=("log_level_amplifyp",)
+        )
+        mock_log.assert_called_once()
+        mock_ui.assert_called_once()
+        mock_theme.assert_not_called()
+
+        # Changing theme colour scheme runs apply_theme and settings update_ui
+        mock_save.reset_mock()
+        mock_ui.reset_mock()
+        controller.settings_view.set_colour_scheme.value = "Dark"
+        controller.settings_view.general_tile._on_colour_scheme_change(
+            MagicMock()
+        )
+        mock_theme.assert_called_once()
+        mock_ui.assert_called_once()
+        assert mock_save.call_count == 1
+        assert "dark_mode" in mock_save.call_args.kwargs["keys"]
+
+
+def test_update_pcr_button_state_enables_disabled_buttons() -> None:
+    """Test update_pcr_button_state enables disabled PCR and dimers buttons."""
+    mock_page = MagicMock(spec=ft.Page)
+    mock_page.web = False
+    mock_page.window = MagicMock()
+    mock_page.controls = []
+
+    controller = GUIController(page=mock_page)
+    controller.initialise(load_settings=False)
+
+    pcr_btn = ft.FilledButton(
+        "PCR", disabled=True, ref=controller.pcr_button_ref
+    )
+    dimers_btn = ft.FilledButton(
+        "Dimers", disabled=True, ref=controller.dimers_button_ref
+    )
+    mock_page.update.reset_mock()
+
+    controller.update_pcr_button_state(sync=False, update_page=True)
+
+    assert pcr_btn.disabled is False
+    assert dimers_btn.disabled is False
+    mock_page.update.assert_called_once()

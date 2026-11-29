@@ -84,6 +84,8 @@ def test_settings_view_properties_and_methods() -> None:
     assert view.set_tm_colour_scheme is not None
     assert view.set_designer_2d_colour_scheme is not None
     assert view.set_designer_2d_show_rev_fwd is not None
+    assert view.set_designer_2d_show_tm is not None
+    assert view.set_designer_2d_show_pct_at is not None
     assert view.set_version_checking_frequency is not None
     assert view.set_version_checking_frequency.value == "Once per Day"
     assert settings["version_checking_frequency"] == "Once per Day"
@@ -106,19 +108,28 @@ def test_settings_view_properties_and_methods() -> None:
 
     # 4. _on_reset_handler
     settings["designer_1d_show_tm"] = False
-    settings["designer_1d_show_pct_at"] = True
+    settings["designer_1d_show_pct_at"] = False
+    settings["designer_2d_show_rev_fwd"] = False
+    settings["designer_2d_show_tm"] = False
+    settings["designer_2d_show_pct_at"] = False
     settings["pcr_amplicon_ranking"] = "Quality score"
     settings["pcr_relative_q_score"] = False
     settings["pcr_primer_label_orientation"] = "Vertical"
     view._on_reset_handler(mock_event)
     assert mock_on_reset.called
     assert settings["designer_1d_show_tm"] is True
-    assert settings["designer_1d_show_pct_at"] is False
+    assert settings["designer_1d_show_pct_at"] is True
+    assert settings["designer_2d_show_rev_fwd"] is True
+    assert settings["designer_2d_show_tm"] is True
+    assert settings["designer_2d_show_pct_at"] is True
     assert settings["pcr_amplicon_ranking"] == "Position, then length"
     assert settings["pcr_relative_q_score"] is True
     assert settings["pcr_primer_label_orientation"] == "Horizontal"
     assert view.set_designer_1d_show_tm.value is True
-    assert view.set_designer_1d_show_pct_at.value is False
+    assert view.set_designer_1d_show_pct_at.value is True
+    assert view.set_designer_2d_show_rev_fwd.value is True
+    assert view.set_designer_2d_show_tm.value is True
+    assert view.set_designer_2d_show_pct_at.value is True
     assert view.set_pcr_amplicon_ranking.value == "Position, then length"
     assert view.set_pcr_relative_q_score.value is True
     assert view.set_pcr_primer_label_orientation.value == "Horizontal"
@@ -532,14 +543,14 @@ def test_designer_1d_tile_settings() -> None:
 
     assert hasattr(view, "designer_1d_tile")
     assert view.set_designer_1d_show_tm.value is True
-    assert view.set_designer_1d_show_pct_at.value is False
+    assert view.set_designer_1d_show_pct_at.value is True
 
     # Toggle Designer 1D settings
     view.set_designer_1d_show_tm.value = False
-    view.set_designer_1d_show_pct_at.value = True
+    view.set_designer_1d_show_pct_at.value = False
     view.sync_to_state()
     assert settings["designer_1d_show_tm"] is False
-    assert settings["designer_1d_show_pct_at"] is True
+    assert settings["designer_1d_show_pct_at"] is False
 
 
 def test_pcr_amplicon_ranking_settings() -> None:
@@ -707,7 +718,7 @@ def test_general_tile_factory_reset() -> None:
     settings["primability_cutoff"] = "0.95"
     settings["template_fixed_width"] = True
     settings["template_bases_per_line"] = "80"
-    settings["auto_activate_new_valid_primer"] = True
+    settings["auto_activate_new_valid_primer"] = False
     settings["auto_reload_on_startup"] = False
     settings["designer_1d_show_tm"] = False
     view.update_ui()
@@ -747,7 +758,7 @@ def test_general_tile_factory_reset() -> None:
         assert settings["primability_cutoff"] == "0.8"
         assert settings["template_fixed_width"] is False
         assert settings["template_bases_per_line"] == "Auto"
-        assert settings["auto_activate_new_valid_primer"] is False
+        assert settings["auto_activate_new_valid_primer"] is True
         assert settings["auto_reload_on_startup"] is True
         assert settings["designer_1d_show_tm"] is True
         assert view.set_font_family.value == "Roboto Mono"
@@ -1165,3 +1176,22 @@ def test_weight_table_cell_text_style_refreshes_on_theme_change() -> None:
     rebuilt_style = view.settings_map["match_weight_0"].text_style
     assert rebuilt_style.color == GUIColours.DIAGRAM_BLACK
     assert rebuilt_style.size == 18
+
+
+def test_gui_settings_noop_write_preserves_caches() -> None:
+    """Writing an identical value preserves cached settings objects."""
+    settings = GUISettings()
+    tm_before = settings.get_tm_settings()
+    repl_before = settings.get_replication_settings()
+    pd_before = settings.get_primer_dimer_settings()
+
+    # No-op writes keep cached objects intact
+    settings["show_primer_temperature"] = False
+    settings["tm_dna_conc"] = settings["tm_dna_conc"]
+    assert settings.get_tm_settings() is tm_before
+    assert settings.get_replication_settings() is repl_before
+    assert settings.get_primer_dimer_settings() is pd_before
+
+    # Real mutations invalidate caches
+    settings["tm_dna_conc"] = "100.0"
+    assert settings.get_tm_settings() is not tm_before

@@ -2247,3 +2247,500 @@ def test_format_variant_count_rounding_carryover() -> None:
     assert _format_variant_count(9_999_000) == "1.00e+07"
     assert _format_variant_count(1_234_567) == "1.23e+06"
     assert _format_variant_count(500) == "500"
+
+
+def test_primer_row_tm_and_colour_caching_and_in_place_toggle() -> None:
+    """Test PrimerRow Tm/colour caching, in-place toggle, and stable taps."""
+    from amplifyp.gui.colours import GUIColours
+
+    view, _page, input_data, settings = _setup_test_view()
+    settings["show_primer_temperature"] = False
+    settings["tm_colour_scheme"] = "None"
+    input_data.primers = [
+        {"name": "P1", "seq": "ATGCATGCATGCATGC", "active": True},
+    ]
+    view.update_ui()
+    row = cast("PrimerRow", view.primers_list.controls[0])
+
+    orig_row_content = row._row_content
+    orig_content = row.content
+    orig_detector = row._row_gesture_detector
+    orig_tap = orig_detector.on_tap
+    orig_double_tap = orig_detector.on_double_tap
+
+    # 1. Toggling show_primer_temperature ON mutates _row_content in place
+    settings["show_primer_temperature"] = True
+    settings["tm_colour_scheme"] = "None"
+    with patch.object(
+        settings,
+        "resolve_primer_tm_display",
+        wraps=settings.resolve_primer_tm_display,
+    ) as mock_resolve:
+        assert row.update_tm(settings) is True
+        assert mock_resolve.call_count == 1
+        assert row._row_content is orig_row_content
+        assert row.content is orig_content
+        assert row._row_gesture_detector is orig_detector
+        assert row.tm_container in row._row_content.controls
+        assert row.tm_divider in row._row_content.controls
+
+        # 2. Changing colour scheme or primer name reuses cached Tm
+        settings["tm_colour_scheme"] = "Traffic Light"
+        row.name_field.value = "Renamed"
+        assert row.update_tm(settings) is True
+        assert mock_resolve.call_count == 1
+        traffic_colour = row.tm_text.color
+        assert traffic_colour is not None
+
+        # 3. Repeated call with unchanged state hits colour cache
+        with patch(
+            "amplifyp.gui.views.input.primer.row.tm_colour"
+        ) as mock_colour:
+            assert row.update_tm(settings) is False
+            mock_colour.assert_not_called()
+
+        # 4. Switching scheme to Cool-Warm refreshes colour without Tm recalc
+        settings["tm_colour_scheme"] = "Cool-Warm"
+        assert row.update_tm(settings) is True
+        assert mock_resolve.call_count == 1
+        assert row.tm_text.color is not None
+
+        # 5. Flipping colour_deficient_mode refreshes colour on cache hit
+        prev_def = GUIColours.colour_deficient_mode
+        try:
+            GUIColours.colour_deficient_mode = not prev_def
+            row.update_tm(settings)
+            assert mock_resolve.call_count == 1
+        finally:
+            GUIColours.colour_deficient_mode = prev_def
+
+        # 6. Toggling show_primer_temperature OFF mutates _row_content in place
+        settings["show_primer_temperature"] = False
+        assert row.update_tm(settings) is True
+        assert row._row_content is orig_row_content
+        assert row.tm_container not in row._row_content.controls
+        assert row.tm_divider not in row._row_content.controls
+
+    # 7. update_index preserves bound tap handlers without creating closures
+    row.update_index(
+        5,
+        view.primer_input.action_controller.handle_row_click,
+        view.primer_input.action_controller.handle_row_double_click,
+    )
+    assert row._row_gesture_detector.on_tap == orig_tap
+    assert row._row_gesture_detector.on_double_tap == orig_double_tap
+
+
+def test_primer_list_isolation_auto_update_and_mounted_guards() -> None:
+    """Test PrimerList isolation, mounted checks, auto-update, and fast path."""
+    import weakref
+
+    from amplifyp.gui.utils.gui_helpers import (
+        handle_keyboard_event,
+        is_control_mounted,
+    )
+
+    view, _page, input_data, settings = _setup_test_view()
+    input_data.primers = [
+        {"name": "P1", "seq": "ATGCATGCATGCATGC", "active": True},
+        {"name": "P2", "seq": "GCTAGCTAGCTAGCTA", "active": True},
+    ]
+    settings["show_primer_temperature"] = True
+    settings["tm_colour_scheme"] = "Traffic Light"
+    view.update_ui()
+
+    primers_list = view.primer_input.primers_list
+    assert primers_list.is_isolated() is True
+
+    # Verify is_control_mounted handles WeakValueDictionary session index
+    mounted_ctrl = ft.Text("hi")
+    mounted_index: weakref.WeakValueDictionary[int, ft.BaseControl] = (
+        weakref.WeakValueDictionary()
+    )
+    mock_session = MagicMock()
+    mock_session.index = mounted_index
+    fake_page = MagicMock()
+    fake_page.session = mock_session
+    with patch.object(
+        type(mounted_ctrl),
+        "page",
+        new=property(lambda _self: None),
+    ):
+        assert is_control_mounted(mounted_ctrl) is False
+
+    with patch.object(
+        type(mounted_ctrl),
+        "page",
+        new=property(lambda _self: fake_page),
+    ):
+        assert is_control_mounted(mounted_ctrl) is False
+        mounted_index[mounted_ctrl._i] = mounted_ctrl
+        assert is_control_mounted(mounted_ctrl) is True
+
+    # Verify high-frequency handlers disable Flet auto-update
+    row0 = cast("PrimerRow", primers_list.controls[0])
+    with patch.object(ft.context, "disable_auto_update") as mock_disable:
+        scroll_ev = MagicMock(spec=ft.OnScrollEvent)
+        scroll_ev.pixels = 120.0
+        primers_list._on_scroll(scroll_ev)
+        assert mock_disable.call_count == 1
+
+        sel_ev = MagicMock()
+        sel_ev.control = row0.seq_field
+        row0._on_selection_change(sel_ev)
+        assert mock_disable.call_count == 2
+
+        tpl_sel_ev = MagicMock()
+        tpl_sel_ev.selection = None
+        view.template_input._handle_selection_change(tpl_sel_ev)
+        assert mock_disable.call_count == 3
+
+        kb_ctrl = MagicMock()
+        kb_ctrl.view_container.content = view
+        kb_ctrl.input_view = view
+        kb_ev = MagicMock(spec=ft.KeyboardEvent)
+        kb_ev.key = "A"
+        kb_ev.ctrl = False
+        kb_ev.meta = False
+        kb_ev.shift = False
+        handle_keyboard_event(kb_ctrl, kb_ev)
+        assert mock_disable.call_count == 4
+
+    # Verify sync_to_state only marks modified rows dirty
+    row0.seq_field.value = "ATGCATGCATGCATGCG"
+    with patch.object(
+        view.primer_input,
+        "_update_row_highlights",
+        wraps=view.primer_input._update_row_highlights,
+    ) as mock_highlights:
+        view.primer_input.sync_to_state()
+        mock_highlights.assert_called_once()
+        _, kwargs = mock_highlights.call_args
+        assert kwargs["only_changed"] is True
+        assert kwargs["extra_dirty_rows"] == [row0]
+
+    # Verify template-only on_change skips primer list sync
+    tpl_change_ev = MagicMock()
+    tpl_change_ev.control = view.template_sequence
+    with patch.object(view.primer_input, "sync_to_state") as mock_primer_sync:
+        view._on_change_handler(tpl_change_ev)
+        mock_primer_sync.assert_not_called()
+
+    # Verify PrimerInfoPanel caches identical renders
+    info_panel = view.primer_input.primer_info_panel
+    with patch(
+        "amplifyp.dimer.PrimerDimerGenerator.generate_primer_dimer",
+        wraps=None,
+    ) as mock_dimer:
+        mock_dimer.return_value = MagicMock(overlap=0, quality=0)
+        info_panel.update_panel(
+            focused_idx=0,
+            input_data=view.input_data,
+            app_page=view.app_page,
+            on_update_highlights=MagicMock(),
+        )
+        assert mock_dimer.call_count == 1
+        info_panel.update_panel(
+            focused_idx=0,
+            input_data=view.input_data,
+            app_page=view.app_page,
+            on_update_highlights=MagicMock(),
+        )
+        assert mock_dimer.call_count == 1
+
+
+def test_primer_components_uncovered_branches() -> None:
+    """Cover remaining branches in info_panel, primer input, list, row, etc."""
+    view, _page, input_data, settings = _setup_test_view()
+    input_data.primers = [
+        {"name": "P1", "seq": "ATGCATGCATGCATGC", "active": True},
+        {"name": "P2", "seq": "GCTAGCTAGCTAGCTA", "active": False},
+    ]
+    view.update_ui()
+
+    info_panel = view.primer_input.primer_info_panel
+    # 1. InfoPanel colour/font reset on empty & valid focus, _update_safe error
+    info_panel.info_header_text.color = "wrong"
+    info_panel.info_seq_text.font_family = "wrong"
+    info_panel.info_dimer_text.color = "wrong"
+    info_panel._last_render_key = None
+    info_panel.update_panel(
+        focused_idx=None,
+        input_data=input_data,
+        app_page=view.app_page,
+        on_update_highlights=MagicMock(),
+    )
+    assert info_panel.info_header_text.color == GUIColours.TEXT_ON_SURFACE
+    assert info_panel.info_dimer_text.color == GUIColours.ERROR_RED
+
+    info_panel.info_header_text.color = "wrong"
+    info_panel.info_dimer_text.color = "wrong"
+    info_panel._last_render_key = None
+    info_panel.update_panel(
+        focused_idx=0,
+        input_data=input_data,
+        app_page=view.app_page,
+        on_update_highlights=MagicMock(),
+    )
+    assert info_panel.info_header_text.color == GUIColours.TEXT_ON_SURFACE
+    assert info_panel.info_dimer_text.color == GUIColours.ERROR_RED
+
+    with (
+        patch(
+            "amplifyp.gui.views.input.primer.info_panel.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            info_panel, "update", side_effect=RuntimeError("detached")
+        ),
+    ):
+        info_panel._update_safe()
+
+    # 2. PrimerInput mounted RuntimeError guards
+    primer_input = view.primer_input
+    with (
+        patch(
+            "amplifyp.gui.views.input.primer.input.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            primer_input, "update", side_effect=RuntimeError("detached")
+        ),
+        patch.object(
+            primer_input.delete_selected_button,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+        patch.object(
+            primer_input.reverse_complement_button,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+        patch.object(
+            primer_input.primers_list,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+        patch.object(
+            primer_input.all_primers_checkbox,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+        patch.object(
+            primer_input.primer_header,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+    ):
+        primer_input._reposition_info_panel(update=True)
+        primer_input.update_ui()
+
+        primer_input.selected_indices = {0}
+        primer_input._update_delete_button_disabled_state()
+
+        primer_input.all_primers_checkbox.value = True
+        primer_input._on_toggle_all_primers(MagicMock())
+
+        primer_input.all_primers_checkbox.value = False
+        primer_input._update_header_checkbox_state(update=True)
+
+        primer_input.selected_indices = {1}
+        primer_input.primer_header.up_button.disabled = True
+        primer_input._update_header_buttons_state()
+
+    # 3. LayoutManager._update_visible_row_widths when controls are mounted
+    row0 = cast("PrimerRow", primer_input.primers_list.controls[0])
+    with (
+        patch(
+            "amplifyp.gui.views.input.primer.layout_manager.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(row0.name_scroll, "update") as mock_ns_update,
+    ):
+        primer_input.layout_manager._update_visible_row_widths([row0])
+        mock_ns_update.assert_called_once()
+
+    # 4. PrimerList._apply_row_updates (or update_list_ui) RuntimeError guard
+    with (
+        patch(
+            "amplifyp.gui.views.input.primer.list.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            primer_input.primers_list,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+    ):
+        primer_input.primers_list.update_list_ui()
+
+    # 5. PrimerRow double-tap, clear_error, and update_appearance
+    double_click_cb = MagicMock()
+    row0._on_row_double_click = double_click_cb
+    row0._handle_row_double_tap(MagicMock())
+    double_click_cb.assert_called_once_with(row0.idx, row0.name_field)
+
+    row0.name_field.error = "err"
+    row0.seq_field.error = "err"
+    row0.checkbox.disabled = True
+    assert row0.set_error(None) is True
+    assert row0.name_field.error is None
+    assert row0.seq_field.error is None
+    assert row0.checkbox.disabled is False
+
+    row0._drag_icon.color = "wrong"
+    row0.active_divider.bgcolor = "wrong"
+    cast(ft.Container, row0.divider.content).bgcolor = "wrong"
+    row0.tm_divider.bgcolor = "wrong"
+    row0.tm_text.size = 99
+    row0.update_appearance("Courier", settings)
+    assert row0._drag_icon.color == GUIColours.DIVIDER_GREY
+    assert row0.active_divider.bgcolor == GUIColours.DIVIDER_GREY
+    assert cast(ft.Container, row0.divider.content).bgcolor == (
+        GUIColours.DIVIDER_GREY
+    )
+    assert row0.tm_divider.bgcolor == GUIColours.DIVIDER_GREY
+    assert row0.tm_text.size == settings.get("font_size_body", 13)
+
+    # 6. TemplateInput._update_status_bar RuntimeError guard
+    tpl_input = view.template_input
+    tpl_input.status_text.value = "stale"
+    with (
+        patch(
+            "amplifyp.gui.views.input.template.input.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            tpl_input.status_bar,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+    ):
+        tpl_input._update_status_bar(update=True)
+
+
+def test_primer_info_panel_refreshes_on_font_size_changes() -> None:
+    """Test PrimerInfoPanel rebuilds DimerCard on font size changes."""
+    mock_page = MagicMock(spec=ft.Page)
+    settings = GUISettings()
+    input_data = GUIInput(
+        primers=[
+            {
+                "name": "SelfDimer",
+                "seq": "ACGTACGTACGTACGTACGT",
+                "active": True,
+            }
+        ]
+    )
+    view = InputView(mock_page, input_data, settings)
+    panel = view.primer_input.primer_info_panel
+    view.primer_input.focused_primer_index = 0
+
+    view.primer_input._update_primer_info_panel()
+    first_card = panel.info_dimer_card_container.content
+    assert first_card is not None
+
+    # Changing font_size_default should reconstruct DimerCard
+    settings["font_size_default"] = settings.get("font_size_default", 14) + 2
+    view.primer_input._update_primer_info_panel()
+    second_card = panel.info_dimer_card_container.content
+    assert second_card is not None
+    assert second_card is not first_card
+
+    # Changing font_size_small should reconstruct DimerCard
+    settings["font_size_small"] = settings.get("font_size_small", 12) + 2
+    view.primer_input._update_primer_info_panel()
+    third_card = panel.info_dimer_card_container.content
+    assert third_card is not None
+    assert third_card is not second_card
+
+
+@pytest.mark.asyncio  # type: ignore[untyped-decorator]
+async def test_paste_primers_auto_activate_and_preserve_inactive() -> None:
+    """Test pasted valid primers activate while existing inactive stay off."""
+    from amplifyp.gui.views.input.events import handle_pasted_text
+
+    mock_page = MagicMock(spec=ft.Page)
+    settings = GUISettings()
+    settings["auto_activate_new_valid_primer"] = True
+    input_data = GUIInput(
+        primers=[{"name": "Existing", "seq": "ACGTACGT", "active": False}]
+    )
+    view = InputView(mock_page, input_data, settings)
+    view.update_ui()
+
+    # 1. paste_primers_click with valid and invalid records
+    with patch(
+        "flet.Clipboard.get",
+        new_callable=AsyncMock,
+        return_value="PastedValid\tGGGGCCCC\nPastedInvalid\tZZZZ",
+    ):
+        await paste_primers_click(view.primer_input, None)
+
+    assert input_data.primers[0]["active"] is False
+    assert input_data.primers[1]["name"] == "PastedValid"
+    assert input_data.primers[1]["active"] is True
+    assert input_data.primers[2]["name"] == "PastedInvalid"
+    assert input_data.primers[2]["active"] is False
+
+    # 2. handle_pasted_text with auto_activate_new_valid_primer=True
+    handle_pasted_text(
+        view, "DirectPaste\tATCGATCG", 1, "name", MagicMock(spec=ft.TextField)
+    )
+    assert input_data.primers[0]["active"] is False
+    assert input_data.primers[1]["name"] == "DirectPaste"
+    assert input_data.primers[1]["active"] is True
+
+    # 3. paste_primers_click with auto_activate_new_valid_primer=False
+    settings["auto_activate_new_valid_primer"] = False
+    with patch(
+        "flet.Clipboard.get",
+        new_callable=AsyncMock,
+        return_value="PastedOff\tTTTTAAAA",
+    ):
+        await paste_primers_click(view.primer_input, None)
+
+    assert input_data.primers[-1]["name"] == "PastedOff"
+    assert input_data.primers[-1]["active"] is False
+
+
+def test_template_input_status_bar_pending_publish_on_selection() -> None:
+    """Test locally updated status bar is still published on selection event."""
+    mock_page = MagicMock(spec=ft.Page)
+    input_data = GUIInput(template="ACGT")
+    settings = GUISettings()
+    view = InputView(mock_page, input_data, settings)
+    ti = view.template_input
+    ti._is_focused = True
+    ti.template_sequence.value = "ACGTACGT"
+    ti.template_sequence.selection = ft.TextSelection(
+        base_offset=4, extent_offset=4
+    )
+
+    # sync_to_state updates status_text locally without publishing
+    ti.sync_to_state()
+    assert ti.status_text.value == "Insertion Point After Base: 4"
+
+    # Subsequent selection event with the same status must still publish
+    sel_event = MagicMock()
+    sel_event.selection = ft.TextSelection(base_offset=4, extent_offset=4)
+    with (
+        patch(
+            "amplifyp.gui.views.input.template.input.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(ti.status_bar, "update") as mock_status_update,
+    ):
+        ti._handle_selection_change(sel_event)
+        mock_status_update.assert_called_once()
+
+    # _handle_change publishes status via self.update()
+    ti.template_sequence.value = "ACGTACGTACGT"
+    ti.template_sequence.selection = ft.TextSelection(
+        base_offset=8, extent_offset=8
+    )
+    with patch.object(ti, "update") as mock_self_update:
+        ti._handle_change(MagicMock())
+        mock_self_update.assert_called_once()
+        assert ti.status_text.value == "Insertion Point After Base: 8"
+        assert ti._last_published_status == "Insertion Point After Base: 8"

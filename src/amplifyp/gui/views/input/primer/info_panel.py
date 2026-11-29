@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from typing import Any
 
 import flet as ft
 
@@ -26,6 +27,7 @@ from amplifyp.gui.colours import GUIColours
 from amplifyp.gui.settings import GUISettings
 from amplifyp.gui.user_data import GUIInput
 from amplifyp.gui.utils.data_helpers import clean_sequence
+from amplifyp.gui.utils.gui_helpers import is_control_mounted
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +41,7 @@ class PrimerInfoPanel(ft.Card):  # type: ignore[misc]
         self.settings = settings
         self.font_family = font_family
         self._on_dismiss_callback: Callable[[], None] | None = None
+        self._last_render_key: tuple[Any, ...] | None = None
 
         self.info_header_text = ft.Text(
             "Primer: -",
@@ -146,6 +149,7 @@ class PrimerInfoPanel(ft.Card):  # type: ignore[misc]
 
     def _show_empty_or_hide(self) -> None:
         """Show an empty placeholder in fixed-height mode, or hide the panel."""
+        self._last_render_key = None
         if self.settings.get("primer_info_panel_fixed_height", False):
             self.info_header_text.value = "Primer: -"
             self.info_seq_text.value = ""
@@ -174,14 +178,36 @@ class PrimerInfoPanel(ft.Card):  # type: ignore[misc]
     ) -> None:
         """Update the primer information panel based on the focused primer."""
         self._on_dismiss_callback = on_dismiss
-        self.font_family = str(
-            self.settings.get("font_family", self.font_family)
+        font_family = str(self.settings.get("font_family", self.font_family))
+        fixed_height = bool(
+            self.settings.get("primer_info_panel_fixed_height", False)
         )
-        self.info_header_text.color = GUIColours.TEXT_ON_SURFACE
-        self.info_seq_text.font_family = self.font_family
-        self.info_dimer_text.color = GUIColours.ERROR_RED
+        saved_height = (
+            self.settings.get("primer_info_panel_height", 260)
+            if fixed_height
+            else None
+        )
         if focused_idx is None:
+            empty_key: tuple[Any, ...] = (
+                None,
+                font_family,
+                fixed_height,
+                saved_height,
+                GUIColours.dark_mode,
+                GUIColours.colour_deficient_mode,
+            )
+            if self._last_render_key == empty_key:
+                on_update_highlights()
+                return
+            self.font_family = font_family
+            if self.info_header_text.color != GUIColours.TEXT_ON_SURFACE:
+                self.info_header_text.color = GUIColours.TEXT_ON_SURFACE
+            if self.info_seq_text.font_family != self.font_family:
+                self.info_seq_text.font_family = self.font_family
+            if self.info_dimer_text.color != GUIColours.ERROR_RED:
+                self.info_dimer_text.color = GUIColours.ERROR_RED
             self._show_empty_or_hide()
+            self._last_render_key = empty_key
             on_update_highlights()
             self._update_safe()
             return
@@ -189,7 +215,18 @@ class PrimerInfoPanel(ft.Card):  # type: ignore[misc]
         try:
             primers = input_data.primers
             if focused_idx < 0 or focused_idx >= len(primers):
+                empty_key = (
+                    None,
+                    font_family,
+                    fixed_height,
+                    saved_height,
+                    GUIColours.dark_mode,
+                    GUIColours.colour_deficient_mode,
+                )
+                if self._last_render_key == empty_key:
+                    return
                 self._show_empty_or_hide()
+                self._last_render_key = empty_key
                 self._update_safe()
                 return
 
@@ -198,9 +235,59 @@ class PrimerInfoPanel(ft.Card):  # type: ignore[misc]
             seq_val = clean_sequence(p_data.get("seq", ""))
 
             if not seq_val:
+                empty_key = (
+                    None,
+                    font_family,
+                    fixed_height,
+                    saved_height,
+                    GUIColours.dark_mode,
+                    GUIColours.colour_deficient_mode,
+                )
+                if self._last_render_key == empty_key:
+                    return
                 self._show_empty_or_hide()
+                self._last_render_key = empty_key
                 self._update_safe()
                 return
+
+            tm_method = self.settings.get(
+                "tm_method", "SantaLucia 1998 / Owczarzy 2008 (Default)"
+            )
+            pd_settings = self.settings.get_primer_dimer_settings()
+            tm_resolver = getattr(
+                self.settings.resolve_primer_tm_display,
+                "__func__",
+                self.settings.resolve_primer_tm_display,
+            )
+            render_key: tuple[Any, ...] = (
+                focused_idx,
+                name_val,
+                seq_val,
+                font_family,
+                fixed_height,
+                saved_height,
+                self.settings.get("font_size_subheader", 16),
+                self.settings.get("font_size_body", 13),
+                self.settings.get("font_size_default", 14),
+                self.settings.get("font_size_small", 12),
+                self.settings.get("sequence_separator", "Dash ('-')"),
+                GUIColours.dark_mode,
+                GUIColours.colour_deficient_mode,
+                tm_method,
+                self.settings.get_tm_settings(),
+                pd_settings,
+                tm_resolver,
+            )
+            if self._last_render_key == render_key and self.visible:
+                return
+
+            self.font_family = font_family
+            if self.info_header_text.color != GUIColours.TEXT_ON_SURFACE:
+                self.info_header_text.color = GUIColours.TEXT_ON_SURFACE
+            if self.info_seq_text.font_family != self.font_family:
+                self.info_seq_text.font_family = self.font_family
+            if self.info_dimer_text.color != GUIColours.ERROR_RED:
+                self.info_dimer_text.color = GUIColours.ERROR_RED
 
             from amplifyp.dimer import PrimerDimerGenerator
             from amplifyp.dna import Primer
@@ -244,7 +331,6 @@ class PrimerInfoPanel(ft.Card):  # type: ignore[misc]
 
             self.info_stats_text.value = f"{tm_str}, {at_str}, {redundancy_str}"
 
-            pd_settings = self.settings.get_primer_dimer_settings()
             generator = PrimerDimerGenerator(settings=pd_settings)
 
             max_dimer = None
@@ -270,11 +356,10 @@ class PrimerInfoPanel(ft.Card):  # type: ignore[misc]
                 self.info_dimer_card_container.content = None
                 self.info_dimer_card_container.visible = False
 
-            self._apply_height_mode(
-                bool(self.settings.get("primer_info_panel_fixed_height", False))
-            )
+            self._apply_height_mode(fixed_height)
             self.close_button.visible = True
             self.visible = True
+            self._last_render_key = render_key
 
         except (ValueError, AttributeError, ArithmeticError):
             logger.debug("Failed to calculate primer info, hiding panel")
@@ -285,7 +370,7 @@ class PrimerInfoPanel(ft.Card):  # type: ignore[misc]
     def _update_safe(self) -> None:
         """Safely update the panel if attached to a page."""
         try:
-            if self.page:
+            if is_control_mounted(self):
                 self.update()
         except RuntimeError:
             logger.debug("Info panel detached, skipping update")

@@ -32,9 +32,18 @@ __all__ = [
     "_count_names_and_sequences",
     "get_duplicate_primer_indices",
     "reconcile_primer_states",
+    "should_auto_activate_primer",
     "validate_primer",
     "validate_primers",
 ]
+
+
+def should_auto_activate_primer(name: str, seq: str) -> bool:
+    """Return True if a primer is non-empty and valid for auto-activation."""
+    if not (name.strip() and clean_sequence(seq)):
+        return False
+    name_err, seq_err = validate_primer(name, seq, show_empty_errors=False)
+    return name_err is None and seq_err is None
 
 
 def get_duplicate_primer_indices(
@@ -65,17 +74,19 @@ def reconcile_primer_states(
         prev_p = prev_primers[i] if i < len(prev_primers) else {}
         p_name = str(p.get("name") or "")
         p_seq = str(p.get("seq") or "")
-        is_filled = bool(p_name.strip() and clean_sequence(p_seq))
         was_active = prev_p.get("active", False)
         is_active = p.get("active", True)
 
+        was_valid = False
+        if prev_p:
+            prev_name = str(prev_p.get("name") or "")
+            prev_seq = str(prev_p.get("seq") or "")
+            was_valid = should_auto_activate_primer(prev_name, prev_seq)
+
         show_empty_errors = bool(p.get("show_empty_errors", False))
 
-        if auto_activate_new and is_filled and not was_active:
-            name_err, seq_err = validate_primer(
-                p_name, p_seq, show_empty_errors=False
-            )
-            if name_err is None and seq_err is None:
+        if auto_activate_new and not was_active and not was_valid:
+            if should_auto_activate_primer(p_name, p_seq):
                 is_active = True
                 show_empty_errors = False
 

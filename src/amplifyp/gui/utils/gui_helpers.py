@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 import flet as ft
@@ -35,6 +35,26 @@ logger = logging.getLogger(__name__)
 # ==============================================================================
 # UI Helper Functions & Classes (formerly ui.py)
 # ==============================================================================
+
+
+def is_control_mounted(control: ft.Control) -> bool:
+    """Return True if *control* is attached to a page and currently mounted.
+
+    When a Flet ``Session`` exposes an active control ``index`` mapping,
+    verifies that the control is currently mounted on the client so detached
+    views do not send dead patches before being swapped back in.
+    """
+    try:
+        page = control.page
+    except RuntimeError:
+        return False
+    if not page:
+        return False
+    session = getattr(page, "session", None)
+    index = getattr(session, "index", None)
+    if isinstance(index, Mapping):
+        return getattr(control, "_i", None) in index
+    return True
 
 
 def show_error_dialog(page: ft.Page, title: str, message: str) -> None:
@@ -249,6 +269,7 @@ def _dispatch_field_focus(controller: Any, target_field: ft.TextField) -> None:
 
 def handle_keyboard_event(controller: Any, e: ft.KeyboardEvent) -> None:
     """Handle global keyboard events for primer navigation and template copy."""
+    ft.context.disable_auto_update()
     if getattr(controller, "_is_navigating_focus", False) is True:
         return
 

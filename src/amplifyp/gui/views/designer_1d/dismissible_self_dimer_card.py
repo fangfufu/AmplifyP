@@ -25,6 +25,7 @@ from amplifyp.gui.settings import GUISettings
 from amplifyp.gui.views.designer.designer_card_helpers import (
     create_badge,
     format_primer_properties,
+    is_setting_enabled,
 )
 from amplifyp.gui.views.dimer.dimer_card import DimerCard
 from amplifyp.gui.views.pcr.dismissible_detail_card import DismissibleDetailCard
@@ -100,12 +101,7 @@ class DismissibleSelfDimerCard(DismissibleDetailCard):
             title_controls=[self.pcr_button],
         )
 
-    @staticmethod
-    def _is_enabled(val: object) -> bool:
-        """Coerce bool or string setting values to a boolean."""
-        if isinstance(val, str):
-            return val.lower() not in ("false", "0", "no", "")
-        return bool(val)
+    _is_enabled = staticmethod(is_setting_enabled)
 
     def _build_badge_controls(self) -> list[ft.Control]:
         """Build metric badges for the card from current settings."""
@@ -130,9 +126,7 @@ class DismissibleSelfDimerCard(DismissibleDetailCard):
             badge_controls.append(
                 create_badge(tm_text, font_size=font_size_small)
             )
-        if self._is_enabled(
-            self.settings.get("designer_1d_show_pct_at", False)
-        ):
+        if self._is_enabled(self.settings.get("designer_1d_show_pct_at", True)):
             badge_controls.append(
                 create_badge(pct_at_text, font_size=font_size_small)
             )

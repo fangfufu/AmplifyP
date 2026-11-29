@@ -22,6 +22,8 @@ from typing import TYPE_CHECKING, cast
 
 import flet as ft
 
+from amplifyp.gui.utils.gui_helpers import is_control_mounted
+
 from .row import PrimerRow
 
 if TYPE_CHECKING:
@@ -73,8 +75,23 @@ class PrimerLayoutManager:
 
                 current_y += row_h
 
+    def _update_visible_row_widths(self, visible_rows: list[PrimerRow]) -> None:
+        """Update name column widths on visible rows during a live drag."""
+        for row in visible_rows:
+            row.name_scroll.width = self.owner.name_column_width
+        if (
+            visible_rows
+            and is_control_mounted(self.owner.primers_list)
+            and all(is_control_mounted(row.name_scroll) for row in visible_rows)
+        ):
+            for row in visible_rows:
+                row.name_scroll.update()
+        else:
+            self.owner.primers_list.update()
+
     def on_primer_divider_pan(self, e: ft.DragUpdateEvent) -> None:
         """Handle dragging the vertical divider between Name and Sequence."""
+        ft.context.disable_auto_update()
         delta_x = getattr(e.local_delta, "x", 0.0) if e.local_delta else 0.0
         panel_width = self.get_panel_width()
 
@@ -102,13 +119,11 @@ class PrimerLayoutManager:
 
         self._cache_visible_rows_if_needed()
         visible_rows = self.owner._visible_rows_cache or []
-
-        for row in visible_rows:
-            row.name_scroll.width = self.owner.name_column_width
-        self.owner.primers_list.update()
+        self._update_visible_row_widths(visible_rows)
 
     def on_primer_divider_pan_end(self, _e: ft.DragEndEvent) -> None:
         """Handle finishing the drag of the vertical divider."""
+        ft.context.disable_auto_update()
         self.owner._visible_rows_cache = None
 
         cast(
@@ -123,6 +138,7 @@ class PrimerLayoutManager:
 
     def on_info_panel_divider_pan(self, e: ft.DragUpdateEvent) -> None:
         """Handle dragging the horizontal divider to resize the info panel."""
+        ft.context.disable_auto_update()
         delta_y = getattr(e.local_delta, "y", 0.0) if e.local_delta else 0.0
         if math.isclose(delta_y, 0.0, abs_tol=1e-9):
             return
@@ -167,13 +183,14 @@ class PrimerLayoutManager:
                 clamped_height
             )
         try:
-            if self.owner.primer_info_panel.page:
+            if is_control_mounted(self.owner.primer_info_panel):
                 self.owner.primer_info_panel.update()
         except RuntimeError:
             pass
 
     def on_info_panel_divider_pan_end(self, _e: ft.DragEndEvent) -> None:
         """Handle finishing the drag of the horizontal info panel divider."""
+        ft.context.disable_auto_update()
         if self.owner.app_page and self.owner.settings.get(
             "primer_info_panel_fixed_height", False
         ):
@@ -211,10 +228,7 @@ class PrimerLayoutManager:
         if during_drag:
             self._cache_visible_rows_if_needed()
             visible_rows = self.owner._visible_rows_cache or []
-
-            for row in visible_rows:
-                row.name_scroll.width = self.owner.name_column_width
-            self.owner.primers_list.update()
+            self._update_visible_row_widths(visible_rows)
         else:
             self.owner._visible_rows_cache = None
             for row in self.owner.primers_list.controls:

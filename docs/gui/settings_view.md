@@ -176,22 +176,26 @@ Configures display options for the self-dimer cards in the
 
 - **Show melting temperature (Tm) on cards**: Bordered checkbox (default:
   checked). Displays a $T_m$ badge on each self-dimer card header.
-- **Show % AT on cards**: Bordered checkbox (default: unchecked). Displays a %
-  AT content badge on each self-dimer card header.
+- **Show % AT on cards**: Bordered checkbox (default: checked). Displays a % AT
+  content badge on each self-dimer card header.
 
 ## 6. Designer 2D
 
 Configures display options for pair-wise 2D primer truncation analysis in
-Designer 2D View.
+[Designer 2D View](designer_2d_view.md).
 
 - **2D Results Grid colour map scheme**: Dropdown palette selector (`None`,
   `Cool-Warm`, `Traffic Light`, `Blue-Orange` [default], `Greyscale`). Controls
   the heat map colour scheme for displaying amplicon scores across 2D primer
   length combination grids.
-- **Show Reverse-Forward cross-dimer**: Bordered checkbox (default: unchecked).
+- **Show Reverse-Forward cross-dimer**: Bordered checkbox (default: checked).
   When enabled, Designer 2D also evaluates and displays the Reverse-Forward
   cross-dimer alignment (reverse primer 3' end against the forward primer) in
   addition to the three default dimer alignments.
+- **Show melting temperature (Tm) on cards**: Bordered checkbox (default:
+  checked). Displays a $T_m$ badge for each primer on the 2D primer pair cards.
+- **Show % AT on cards**: Bordered checkbox (default: checked). Displays a % AT
+  content badge for each primer on the 2D primer pair cards.
 
 ## 7. Diagnostics
 
