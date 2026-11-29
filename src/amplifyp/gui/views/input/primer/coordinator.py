@@ -102,7 +102,7 @@ class PrimerCoordinator:
             ui_primers = self.extract_primer_data_from_ui()
 
         auto_activate_new = self.owner.settings.get(
-            "auto_activate_new_valid_primer", False
+            "auto_activate_new_valid_primer", True
         )
 
         primers = reconcile_primer_states(

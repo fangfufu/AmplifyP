@@ -718,7 +718,7 @@ def test_general_tile_factory_reset() -> None:
     settings["primability_cutoff"] = "0.95"
     settings["template_fixed_width"] = True
     settings["template_bases_per_line"] = "80"
-    settings["auto_activate_new_valid_primer"] = True
+    settings["auto_activate_new_valid_primer"] = False
     settings["auto_reload_on_startup"] = False
     settings["designer_1d_show_tm"] = False
     view.update_ui()
@@ -758,7 +758,7 @@ def test_general_tile_factory_reset() -> None:
         assert settings["primability_cutoff"] == "0.8"
         assert settings["template_fixed_width"] is False
         assert settings["template_bases_per_line"] == "Auto"
-        assert settings["auto_activate_new_valid_primer"] is False
+        assert settings["auto_activate_new_valid_primer"] is True
         assert settings["auto_reload_on_startup"] is True
         assert settings["designer_1d_show_tm"] is True
         assert view.set_font_family.value == "Roboto Mono"

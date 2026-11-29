@@ -69,9 +69,19 @@ def reconcile_primer_states(
         was_active = prev_p.get("active", False)
         is_active = p.get("active", True)
 
+        was_valid = False
+        if prev_p:
+            prev_name = str(prev_p.get("name") or "")
+            prev_seq = str(prev_p.get("seq") or "")
+            if prev_name.strip() and clean_sequence(prev_seq):
+                prev_name_err, prev_seq_err = validate_primer(
+                    prev_name, prev_seq, show_empty_errors=False
+                )
+                was_valid = prev_name_err is None and prev_seq_err is None
+
         show_empty_errors = bool(p.get("show_empty_errors", False))
 
-        if auto_activate_new and is_filled and not was_active:
+        if auto_activate_new and is_filled and not was_active and not was_valid:
             name_err, seq_err = validate_primer(
                 p_name, p_seq, show_empty_errors=False
             )

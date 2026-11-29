@@ -181,6 +181,7 @@ def test_settings_view_buttons() -> None:
     settings_view.set_amp4_compat.value = True
     settings_view.set_improved_visualisation.value = True
     settings_view.set_show_primer_temperature.value = True
+    settings_view.set_auto_activate_new_valid_primer.value = False
     settings_view.settings_map["bp_score_G_G"].value = "50.0"
     settings_view.settings_map["pd_score_G_G"].value = "50.0"
 
@@ -207,14 +208,14 @@ def test_settings_view_buttons() -> None:
     assert settings_view.settings["pd_score_G_G"] == "-20"
     assert settings_view.settings["improved_visualisation"] is True
     assert settings_view.settings["show_primer_temperature"] is False
-    assert settings_view.settings["auto_activate_new_valid_primer"] is False
+    assert settings_view.settings["auto_activate_new_valid_primer"] is True
     assert settings_view.settings["tm_colour_scheme"] == "None"
     # Controls should be updated too
     assert settings_view.set_primability_cutoff.value == "0.8"
     assert settings_view.set_amp4_compat.value is False
     assert settings_view.set_improved_visualisation.value is True
     assert settings_view.set_show_primer_temperature.value is False
-    assert settings_view.set_auto_activate_new_valid_primer.value is False
+    assert settings_view.set_auto_activate_new_valid_primer.value is True
     assert settings_view.set_tm_colour_scheme.value == "None"
     assert (
         settings_view.set_tm_method.value

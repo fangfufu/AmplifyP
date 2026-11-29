@@ -1538,7 +1538,7 @@ def test_input_view_auto_activate_new_valid_primer() -> None:
     mock_page = MagicMock(spec=ft.Page)
     mock_page.web = False
 
-    # 1. When settings['auto_activate_new_valid_primer'] is False (default)
+    # 1. When settings['auto_activate_new_valid_primer'] is False
     input_data = GUIInput()
     input_data.primers = [{"name": "", "seq": "", "active": False}]
     settings = GUISettings()

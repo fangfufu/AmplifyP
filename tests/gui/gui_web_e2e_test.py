@@ -287,9 +287,9 @@ def test_e2e_primer_lifecycle_and_state(
     expect(page).to_have_title("AmplifyP", timeout=120000)
     wait_for_semantics(page)
 
-    # Enable "Auto-activate new valid primer" setting so new valid primers
-    # get checked automatically
-    print("Navigating to Settings to enable auto-activate setting...")
+    # Verify "Auto-activate new valid primer" setting is enabled by default
+    # so new valid primers get checked automatically
+    print("Navigating to Settings to verify auto-activate default...")
     page.get_by_role("button", name="Settings").filter(
         visible=True
     ).first.click(force=True)
@@ -305,9 +305,6 @@ def test_e2e_primer_lifecycle_and_state(
         "checkbox", name="Auto-activate new valid primer"
     )
     auto_activate_cb.wait_for(state="attached", timeout=10000)
-    expect(auto_activate_cb).not_to_be_checked()
-    auto_activate_cb.click(force=True)
-    time.sleep(1)
     expect(auto_activate_cb).to_be_checked()
 
     print("Navigating back to Input tab...")
