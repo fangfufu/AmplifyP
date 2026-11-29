@@ -1390,7 +1390,7 @@ def test_designer_1d_card_badges_settings() -> None:
     )
     settings = GUISettings()
 
-    # Default: show_tm=True, show_pct_at=False
+    # Default: show_tm=True, show_pct_at=True
     card_default = DismissibleSelfDimerCard(
         card_id="c1",
         dimer=dimer,
@@ -1398,7 +1398,7 @@ def test_designer_1d_card_badges_settings() -> None:
         dismiss_callback=MagicMock(),
     )
     assert _contains_text(card_default, "Tm:")
-    assert not _contains_text(card_default, "% AT:")
+    assert _contains_text(card_default, "% AT:")
 
     # When show_tm=False and show_pct_at=True
     settings["designer_1d_show_tm"] = False

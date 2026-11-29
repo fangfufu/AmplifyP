@@ -108,25 +108,28 @@ def test_settings_view_properties_and_methods() -> None:
 
     # 4. _on_reset_handler
     settings["designer_1d_show_tm"] = False
-    settings["designer_1d_show_pct_at"] = True
+    settings["designer_1d_show_pct_at"] = False
+    settings["designer_2d_show_rev_fwd"] = False
     settings["designer_2d_show_tm"] = False
-    settings["designer_2d_show_pct_at"] = True
+    settings["designer_2d_show_pct_at"] = False
     settings["pcr_amplicon_ranking"] = "Quality score"
     settings["pcr_relative_q_score"] = False
     settings["pcr_primer_label_orientation"] = "Vertical"
     view._on_reset_handler(mock_event)
     assert mock_on_reset.called
     assert settings["designer_1d_show_tm"] is True
-    assert settings["designer_1d_show_pct_at"] is False
+    assert settings["designer_1d_show_pct_at"] is True
+    assert settings["designer_2d_show_rev_fwd"] is True
     assert settings["designer_2d_show_tm"] is True
-    assert settings["designer_2d_show_pct_at"] is False
+    assert settings["designer_2d_show_pct_at"] is True
     assert settings["pcr_amplicon_ranking"] == "Position, then length"
     assert settings["pcr_relative_q_score"] is True
     assert settings["pcr_primer_label_orientation"] == "Horizontal"
     assert view.set_designer_1d_show_tm.value is True
-    assert view.set_designer_1d_show_pct_at.value is False
+    assert view.set_designer_1d_show_pct_at.value is True
+    assert view.set_designer_2d_show_rev_fwd.value is True
     assert view.set_designer_2d_show_tm.value is True
-    assert view.set_designer_2d_show_pct_at.value is False
+    assert view.set_designer_2d_show_pct_at.value is True
     assert view.set_pcr_amplicon_ranking.value == "Position, then length"
     assert view.set_pcr_relative_q_score.value is True
     assert view.set_pcr_primer_label_orientation.value == "Horizontal"
@@ -540,14 +543,14 @@ def test_designer_1d_tile_settings() -> None:
 
     assert hasattr(view, "designer_1d_tile")
     assert view.set_designer_1d_show_tm.value is True
-    assert view.set_designer_1d_show_pct_at.value is False
+    assert view.set_designer_1d_show_pct_at.value is True
 
     # Toggle Designer 1D settings
     view.set_designer_1d_show_tm.value = False
-    view.set_designer_1d_show_pct_at.value = True
+    view.set_designer_1d_show_pct_at.value = False
     view.sync_to_state()
     assert settings["designer_1d_show_tm"] is False
-    assert settings["designer_1d_show_pct_at"] is True
+    assert settings["designer_1d_show_pct_at"] is False
 
 
 def test_pcr_amplicon_ranking_settings() -> None:

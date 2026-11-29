@@ -50,7 +50,7 @@ class Designer1DTile(ft.ExpansionTile):  # type: ignore[misc]
 
         self.show_pct_at_checkbox = BorderedCheckbox(
             label="Show % AT on cards",
-            value=self.settings.get("designer_1d_show_pct_at", False),
+            value=self.settings.get("designer_1d_show_pct_at", True),
             on_change=self.on_change_handler,
         )
         self.show_pct_at_checkbox.expand = True

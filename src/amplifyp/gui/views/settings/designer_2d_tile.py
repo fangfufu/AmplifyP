@@ -60,6 +60,7 @@ class Designer2DTile(ft.ExpansionTile):  # type: ignore[misc]
 
         self.show_rev_fwd_checkbox = BorderedCheckbox(
             label="Show Reverse-Forward cross-dimer",
+            value=self.settings.get("designer_2d_show_rev_fwd", True),
             on_change=self.on_change_handler,
         )
         self.show_rev_fwd_checkbox.expand = True
@@ -73,7 +74,7 @@ class Designer2DTile(ft.ExpansionTile):  # type: ignore[misc]
 
         self.show_pct_at_checkbox = BorderedCheckbox(
             label="Show % AT on cards",
-            value=self.settings.get("designer_2d_show_pct_at", False),
+            value=self.settings.get("designer_2d_show_pct_at", True),
             on_change=self.on_change_handler,
         )
         self.show_pct_at_checkbox.expand = True

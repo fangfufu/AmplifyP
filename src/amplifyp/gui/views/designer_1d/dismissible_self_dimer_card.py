@@ -126,9 +126,7 @@ class DismissibleSelfDimerCard(DismissibleDetailCard):
             badge_controls.append(
                 create_badge(tm_text, font_size=font_size_small)
             )
-        if self._is_enabled(
-            self.settings.get("designer_1d_show_pct_at", False)
-        ):
+        if self._is_enabled(self.settings.get("designer_1d_show_pct_at", True)):
             badge_controls.append(
                 create_badge(pct_at_text, font_size=font_size_small)
             )

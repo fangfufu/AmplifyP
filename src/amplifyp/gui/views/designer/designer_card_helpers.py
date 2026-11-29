@@ -195,7 +195,7 @@ def build_primer_summary_row(
         else show_tm
     )
     show_pct_at_enabled = (
-        is_setting_enabled(settings.get("designer_2d_show_pct_at", False))
+        is_setting_enabled(settings.get("designer_2d_show_pct_at", True))
         if show_pct_at is None
         else show_pct_at
     )

@@ -273,7 +273,7 @@ class Dismissible2DCard(DismissibleDetailCard):
         ]
 
         show_rev_fwd = is_setting_enabled(
-            self.settings.get("designer_2d_show_rev_fwd", False)
+            self.settings.get("designer_2d_show_rev_fwd", True)
         )
         if show_rev_fwd:
             dimer_pairs.append(
