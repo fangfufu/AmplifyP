@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.33.0](https://github.com/fangfufu/AmplifyP/compare/v1.32.1...v1.33.0) (2026-11-29)
+
+
+### Features
+
+* **gui:** add Designer 2D Tm and %AT toggles ([9e1a5ae](https://github.com/fangfufu/AmplifyP/commit/9e1a5ae325297039e0fcc0c8e760ce44e6a49856))
+* **gui:** auto-activate new valid primers ([15715ad](https://github.com/fangfufu/AmplifyP/commit/15715adb348c98ef57ecd41800b3a03eb44dee0f))
+* **gui:** enable all Designer 1D/2D defaults ([8123d74](https://github.com/fangfufu/AmplifyP/commit/8123d74b49b00f20b4da43e7f53c5fdb2658be2d))
+
+
+### Bug Fixes
+
+* **gui:** address input view review issues ([89e1fff](https://github.com/fangfufu/AmplifyP/commit/89e1fffe92fd8f45a98d6dd60a4ee9f39b6dde3b))
+
+
+### Performance Improvements
+
+* **gui:** optimise primer Tm column and list ([a3bb66b](https://github.com/fangfufu/AmplifyP/commit/a3bb66bed9d8c3a53a20b3c664a782bc55c69514))
+
 ## [1.32.1](https://github.com/fangfufu/AmplifyP/compare/v1.32.0...v1.32.1) (2026-11-29)
 
 
