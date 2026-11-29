@@ -19,12 +19,14 @@ target DNA template sequence.
   - Multiline monospace text field for entering or editing sequence data.
   - Automatic filtering: Whitespace characters (spaces, tabs, line breaks, and
     literal `\n` / `\t` / `\r` escape sequences) are stripped automatically.
-    Valid base characters include standard nucleotides (`A`, `T`, `C`, `G`, `U`)
-    and IUPAC degenerate/ambiguous bases (`R`, `Y`, `S`, `W`, `K`, `M`, `B`,
-    `D`, `H`, `V`, `N`). Any other character (e.g. numbers or punctuation) is
-    left in place and flagged by validation.
+    Valid base characters include standard DNA nucleotides (`A`, `T`, `C`, `G`),
+    IUPAC degenerate/ambiguous bases (`M`, `R`, `W`, `S`, `Y`, `K`, `V`, `H`,
+    `D`, `B`, `N`), and gap characters (`-`). Any other character (e.g. numbers
+    or punctuation) is left in place and rejected when running PCR or Designer
+    template checks.
 - **Dynamic Line Number Gutter**:
-  - The left-hand gutter displays the starting base index for each row.
+  - The left-hand gutter displays the 0-based starting base index for each row
+    (the number of bases preceding that row, starting at `0`).
   - Line numbers update dynamically as sequence text or wrapping length changes.
   - Gutter width scales automatically based on the number of digits in the
     template sequence length.
@@ -90,18 +92,24 @@ The table comprises the following columns:
     primers active or inactive at once.
 - **Name Column**: Multiline editable text field for primer identification. The
   column width can be resized by dragging the vertical divider in the header.
-- **Sequence Column**: Monospace text field for primer sequence entry ($5' \\to
-  3'$). Whitespace is automatically cleaned and the sequence is validated.
+- **Sequence Column**: Monospace text field for primer sequence entry (5' → 3').
+  Whitespace is automatically cleaned and the sequence is validated.
 - **Melting Temperature ($T_m$) Column** *(Optional)*:
   - Enabled when the **Show primer temperature column** option is enabled in
     Settings.
-  - Displays calculated $T_m$ (°C) in real-time for each sequence.
-  - Can be colour-coded dynamically based on the active $T_m$ colour scheme.
+  - Displays calculated $T_m$ (°C) in real time for each sequence (or `-` when
+    it cannot be calculated).
+  - Text can be colour-coded dynamically based on the active $T_m$ colour
+    scheme.
 
 ### Row Selection & Reordering
 
-- **Single-Click Selection**: Click a row to select it and focus its name field.
-  Clicking an already-selected row deselects it and clears the focus.
+- **Single-Click Selection**: Clicking a row container (such as its drag handle
+  or outer area) toggles that row in the selection set (allowing multi-row
+  selection) and focuses its name field when selecting; clicking an
+  already-selected row whose text fields are not focused deselects it and clears
+  focus. Clicking directly inside a row's text field focuses that field and
+  selects only that row (unless it is already part of the selection).
 - **Double-Click Range Selection**: Double-click a row to toggle its selection
   and set an anchor, then double-click a second row to toggle the selection
   state of the rows between them (anchor row excluded, second row included).
@@ -110,15 +118,17 @@ The table comprises the following columns:
 - **Header Reordering Controls**:
   - **Move Up** (up-arrow icon) / **Move Down** (down-arrow icon): Moves
     selected primer row(s) up or down by one position.
-- **Auto-Append Row**: Once the final row has both a non-empty name and a valid
-  sequence (no validation errors), a new empty row is appended automatically.
+- **Auto-Append Row**: Pressing **Enter** inside the **Sequence** field of the
+  final row automatically appends a new empty row once that row has both a
+  non-empty name and a valid sequence (no validation errors).
 - **Keyboard Navigation**:
   - **Tab / Shift+Tab**: Move between the name and sequence fields, and across
     primer rows.
   - **Arrow Right / Arrow Left**: At a field boundary, jump between the name and
     sequence fields of the focused row.
   - **Arrow Up / Arrow Down**: Navigate between primer rows.
-  - **Enter**: Immediately triggers the current results update.
+  - **Enter**: Submits and syncs the current field (saving state on web, and
+    appending a new empty row when pressed in the final row's Sequence field).
   - **Ctrl+V / Cmd+V**: Pasting TSV, CSV, or raw sequence lines directly into a
     name or sequence field inserts the primers starting at that row.
 
@@ -128,19 +138,26 @@ Located at the top of the Primer List Panel, split into file actions beside the
 **Primers** title and editing actions on the row below:
 
 - **Load**: Imports primers from CSV (`.csv`), TSV (`.tsv`), or text (`.txt`)
-  files.
-- **Save**: Exports all filled primers to a TSV file (`.tsv`).
+  files expecting `Sequence, Name[, Description]` columns. Valid imported
+  primers are inserted as **active** (invalid entries as **inactive**).
+- **Save**: Exports all filled primers to a TSV file (`primers.tsv`) in
+  `Sequence\tName` format.
 - **Rev Comp**: Calculates and replaces the sequence of all highlighted primers
-  with their reverse complement sequence.
+  with their reverse complement sequence (disabled until at least one row is
+  highlighted).
 - **Clear**: Resets the primer list to a single empty row.
 - **Copy**: Copies highlighted (or currently focused) primers to the system
   clipboard in TSV format (`Name\tSequence`).
-- **Paste**: Pastes primers from the system clipboard starting at the selected
-  row position or end of the list. Supports TSV, CSV, or raw sequence lines.
-  Pasted and imported primers are inserted as **inactive**.
+- **Paste**: Pastes primers from the system clipboard starting below the
+  selected row position or at the end of the list. Supports `Name\tSequence`,
+  `Name,Sequence`, or single sequence/name lines. Pasted primers follow the
+  **Auto-activate new valid primer** setting (default **on**): complete, valid
+  entries are inserted as **active** when enabled, or **inactive** when disabled
+  or incomplete/invalid.
 - **Add**: Inserts a new empty primer row below the currently selected or
   focused row (or at the end if none is selected).
-- **Delete**: Deletes highlighted primers.
+- **Delete**: Deletes highlighted primers (disabled until at least one row is
+  highlighted).
 
 ### Primer Information & Analysis Panel
 
@@ -150,20 +167,22 @@ is disabled), the panel is only shown while the focused primer has a non-empty
 cleaned sequence, and can be hidden with the close button in its header (which
 also clears the row focus). Two additional Settings options affect it:
 
-- **Auto-activate new valid primer** (default off): Newly added primers are
-  automatically ticked active once a valid sequence is entered.
+- **Auto-activate new valid primer** (default on): Newly added or pasted primers
+  are automatically ticked active once both a non-empty name and a valid
+  sequence are entered.
 - **Fixed height primer info box** (default off): Locks the panel to a fixed
   height so it remains visible with a *"Primer: -"* placeholder instead of
   collapsing when no primer is focused.
 
 Panel contents:
 
-- **Header & Sequence**: Displays primer name, length in nucleotides (`nt`), and
-  full sequence ($5' \\to 3'$).
+- **Header & Sequence**: Displays primer name (falling back to the sequence if
+  unnamed), length in nucleotides (`nt`), and full sequence (5' → 3').
 - **Melting Temperature**: Displays $T_m$ as `Tm = {value:.2f}°C` (showing the
-  maximum variant $T_m$ and min–max range for degenerate IUPAC primers), or
-  `Tm = N/A` when it cannot be calculated. Hovering over the $T_m$ cell in the
-  primer table also shows a range tooltip for degenerate primers.
+  maximum variant $T_m$ and exact or `approx.` min–max range for degenerate
+  IUPAC primers, with approximation used above 4,096 variants), or `Tm = N/A`
+  when it cannot be calculated. Hovering over the $T_m$ cell in the primer table
+  also shows a range and variant-count tooltip for degenerate primers.
 - **Base Composition**: Displays the overall AT percentage (e.g. `45.0% AT`).
 - **Degeneracy & Redundancy**: Displays redundant IUPAC base count and
   calculated redundancy fold.

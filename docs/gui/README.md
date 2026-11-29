@@ -56,11 +56,14 @@ Every view shares a common header bar at the top of the window:
   outlined buttons, separated from the navigation buttons by a vertical divider.
   These buttons and the divider are only visible while the **Input** view is
   active.
-  - **Clear all**: Prompts for confirmation, then clears the template sequence
-    and the primer list.
-  - **Save all**: Exports the current template sequence and primer list to a
-    YAML state file.
-  - **Load all**: Imports a previously saved YAML state file.
+  - **Clear all**: Prompts for confirmation, clears the template sequence,
+    resets template topology to linear, and resets the primer list to a single
+    empty row.
+  - **Save all**: Exports the current template sequence, topology, and primer
+    list to a YAML state file (default `amplify_gui_state.yaml`).
+  - **Load all**: Imports a template sequence, topology, and primer list from a
+    previously saved YAML state file (any `settings` section in the file is
+    ignored; use the `--state` CLI option to load settings on startup).
 
 ## Documentation by View
 
@@ -75,16 +78,17 @@ The user manual is divided into dedicated guides for each view in the interface:
    amplicon fragment bars with quality scores ($Q$), circular wraparound
    amplicons, and detailed breakdown cards.
 3. **[Primer Dimers View](primer_dimer_view.md)**: Analyse potential
-   self-dimerization and cross-dimerization risks across active primers, inspect
+   self-dimerisation and cross-dimerisation risks across active primers, inspect
    base-pairing alignment structures, and review the highest-scoring candidate
    dimer pairs.
 4. **[Designer 1D View](designer_1d_view.md)**: Perform single-sequence 1D
-   primer truncation analysis across a template sequence to evaluate binding
-   quality scores at varying lengths, identify optimal primer lengths, and
-   detect internal priming sites.
+   primer truncation analysis on a candidate primer sequence to evaluate
+   self-dimer quality scores and overlap lengths at varying lengths, identify
+   optimal primer lengths, and optionally count template binding sites.
 5. **[Designer 2D View](designer_2d_view.md)**: Perform pairwise 2D primer
    truncation matrix analysis for forward and reverse primer pairs across length
-   combinations to maximise amplicon yield while minimising dimer risks.
+   combinations to minimise self-dimer and cross-dimer risks, and optionally
+   filter pairs by predicted amplicon count against the template.
 6. **[Settings & Preferences](settings_view.md)**: Customise algorithm cutoffs,
    thermodynamic parameters ($T_m$ calculation methods, salt concentrations,
    reagent concentrations), application themes, and operational preferences.
@@ -104,6 +108,12 @@ follows:
 python src/main.py [OPTIONS]
 ```
 
+as a Python module:
+
+```bash
+python -m amplifyp [OPTIONS]
+```
+
 or with the compiled binary executable:
 
 ```bash
@@ -112,18 +122,18 @@ amplifyp [OPTIONS]
 
 ### Available Arguments
 
-| Option                     | Short | Description                                                                        |
-| :------------------------- | :---- | :--------------------------------------------------------------------------------- |
-| `--state <PATH>`           | `-f`  | Path to a YAML state file to load automatically on startup.                        |
-| `--auto-close`             |       | Automatically quit the application after rendering completes (requires `--state`). |
-| `--screenshots`            | `-s`  | Save PNG screenshots of views on load (requires `--state`).                        |
-| `--screenshots-dir <DIR>`  |       | Target directory path where saved PNG screenshots are stored.                      |
-| `--window-width <PIXELS>`  |       | Set initial application window width in pixels.                                    |
-| `--window-height <PIXELS>` |       | Set initial application window height in pixels.                                   |
-| `--web`                    |       | Launch application in web browser mode rather than desktop window mode.            |
-| `--port <NUMBER>`          |       | Port number for web browser mode (default: `34521`).                               |
-| `--version`                | `-V`  | Display the AmplifyP version and git SHA, and exit.                                |
-| `--help`                   | `-h`  | Display command help message and exit.                                             |
+| Option                     | Short | Description                                                                               |
+| :------------------------- | :---- | :---------------------------------------------------------------------------------------- |
+| `--state <PATH>`           | `-f`  | Path to a YAML state file (input and optional settings) to load automatically on startup. |
+| `--auto-close`             |       | Automatically quit the application after rendering completes (requires `--state`).        |
+| `--screenshots`            | `-s`  | Save PNG screenshots of views on load (requires `--state`).                               |
+| `--screenshots-dir <DIR>`  |       | Target directory path where saved PNG screenshots are stored (default: `./screenshots`).  |
+| `--window-width <PIXELS>`  |       | Set initial application window width in pixels (default: `1280` on desktop).              |
+| `--window-height <PIXELS>` |       | Set initial application window height in pixels (default: `720` on desktop).              |
+| `--web`                    |       | Launch application in web browser mode rather than desktop window mode.                   |
+| `--port <NUMBER>`          |       | Port number for web browser mode (default: `34521`).                                      |
+| `--version`                | `-V`  | Display the AmplifyP version and git SHA, and exit.                                       |
+| `--help`                   | `-h`  | Display command help message and exit.                                                    |
 
 ### Usage Examples
 

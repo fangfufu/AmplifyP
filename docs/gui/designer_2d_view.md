@@ -26,7 +26,7 @@ All four alignments always contribute to the pair's aggregate **Max Quality**
 and **Max Overlap** metrics (and therefore to the results grid and best-pair
 highlighting). However, the 4th alignment is only *displayed* in the pair cards
 when the **Show Reverse-Forward cross-dimer** checkbox in GUI Settings (Designer
-2D tile) is enabled. It is disabled by default.
+2D tile) is enabled. It is enabled by default.
 
 The view features a two-panel split layout with interactive resizers, providing
 user control over split panel widths and heights.
@@ -42,7 +42,7 @@ user control over split panel widths and heights.
   - **Main Horizontal Divider**: Drag the vertical splitter bar (minimum 250 px
     left width) to resize the left column relative to the right cards panel.
   - **Left Vertical Divider**: Drag the horizontal splitter bar (minimum 110 px
-    top height, default 380 px) to adjust the height of the top-left parameters
+    top height, default 425 px) to adjust the height of the top-left parameters
     form relative to the bottom-left results grid matrix.
 
 ## 2D Truncation Parameters (Top-Left Panel)
@@ -99,12 +99,13 @@ thresholds:
   pressing Enter inside any text input field.
 - **Save / Load / Clear All Parameters**:
   - **Save Button**: Saves the current form parameters to a YAML file using a
-    file save dialogue.
+    file save dialogue (default file name `designer_2d_parameters.yaml`).
   - **Load Button**: Opens a file picker dialogue to import parameters from a
     `.yaml` or `.yml` file. Automatically populates input fields, clears
-    previous errors, and executes analysis.
+    previous errors, and executes analysis. Unavailable while an analysis is
+    running.
   - **Clear All Button**: Clears all form parameters and the analysis results
-    (grid and cards).
+    (grid and cards). Unavailable while an analysis is running.
 
 ## 2D Truncation Results Grid (Bottom-Left Panel)
 
@@ -116,8 +117,8 @@ counter label (`0 / {total}` → `{done} / {total} ({pct}%)`) and the hint line
 combination is evaluated. The **Analyse** button changes to an **Abort** button
 during analysis; clicking **Abort** cancels the running analysis and keeps the
 results analysed so far, showing a notification: *"Analysis aborted — showing
-results analysed so far."* Starting a new analysis also clears all previously
-opened pair cards.
+results analysed so far."* Completing a new analysis (including after aborting)
+also clears all previously opened pair cards.
 
 - **Empty / No Match State**: Displays an italicised placeholder message prior
   to running an analysis, or an error message if no truncation combinations
@@ -183,20 +184,23 @@ list:
   - **Primer Details Container**: Displays read-only sequence fields for both
     primers alongside individual copy and send-to-input buttons and
     thermodynamic/composition badges:
-    - **Forward Primer & Reverse Primer Sequence Fields**: Read-only text
-      fields, each with a copy button (tooltip *"Copy {label} sequence"*) and a
-      send-to-input icon button (tooltip *"Send {label} to Input primer list"*),
-      where `{label}` is `2D Fwd ({length} nt)` or `2D Rev ({length} nt)`.
-      Clicking the send-to-input button adds the primer to the Input view's
-      primer list under that name (renamed with ` (2)`-style suffixes if the
-      name is already taken) and activates it; a notification confirms the
-      addition, or reports that an entry with the same sequence is already in
-      the Input primer list.
+    - **Forward Primer & Reverse Primer Sequence Fields**: Read-only text fields
+      labelled `Forward Primer ({length} nt):` and
+      `Reverse Primer ({length} nt):`, each with a copy button (tooltip *"Copy
+      Forward Primer sequence"* / *"Copy Reverse Primer sequence"*) and a
+      send-to-input icon button (tooltip *"Send Forward Primer to Input primer
+      list"* / *"Send Reverse Primer to Input primer list"*). Clicking the
+      send-to-input button adds the primer to the Input view's primer list as
+      `2D Fwd ({length} nt)` or `2D Rev ({length} nt)` (renamed with
+      ` (2)`-style suffixes if that name is already taken) and activates it; a
+      notification confirms the addition, or reports that an entry with the same
+      sequence is already in the Input primer list.
     - **Melting Temperature ($T_m$)**: `Tm: {value:.1f}°C` (displaying the
-      maximum variant $T_m$ and min–max range for degenerate IUPAC primers)
-      calculated using configured thermodynamic settings (shown as `Tm: N/A`
-      when it cannot be calculated). Shown only when the **Show melting
-      temperature (Tm) on cards** setting is enabled (default on).
+      maximum variant $T_m$ and min–max range for degenerate IUPAC primers,
+      prefixed with `~` when approximated above 4,096 variants) calculated using
+      configured thermodynamic settings (shown as `Tm: N/A` when it cannot be
+      calculated). Shown only when the **Show melting temperature (Tm) on
+      cards** setting is enabled (default on).
     - **% AT Content**: `% AT: {percentage:.1f}%`. Shown only when the **Show %
       AT on cards** setting is enabled (default on).
   - **Dimer Alignment Subcontainers**: Rendered in distinct bordered boxes for
@@ -214,9 +218,17 @@ list:
 
 ## Error Handling
 
-If the 2D analysis fails, an **"Analysis Error"** dialogue opens with the
-message *"Error performing 2D primer design: {message}"* and the results grid is
-reset to its empty placeholder state.
+- **Field Validation**: Missing or invalid input (empty forward/reverse
+  sequence, non-positive or out-of-range minimum length, negative or non-numeric
+  Max Quality / Max Overlap, non-positive Max Amplicons, or invalid characters
+  when clicking **Rev Comp**) shows an inline error message beneath the affected
+  field and the analysis does not start.
+- **Missing Template**: If **Check against template** is enabled without a
+  template in the Input view, an inline red error message is shown in the form
+  area and the analysis does not start.
+- **Analysis Failure**: If the 2D analysis fails, an **"Analysis Error"**
+  dialogue opens with the message *"Error performing 2D primer design:
+  {message}"* and the results grid is reset to its empty placeholder state.
 
 ______________________________________________________________________
 
