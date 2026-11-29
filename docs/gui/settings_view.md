@@ -16,8 +16,7 @@ Settings are organised into seven collapsible expansion tiles:
 6. **Designer 2D**
 7. **Diagnostics**
 
-A **Reset to Default** button at the bottom opens a confirmation dialogue to
-restore all configuration values to their factory defaults.
+Factory reset is available under **General -> Reset Settings**.
 
 ## 1. General
 
@@ -78,15 +77,15 @@ behaviour, and melting temperature ($T_m$) calculations within the
   - **Fixed height primer info box**: Bordered checkbox (default: unchecked).
     Enforces a fixed height for the primer info panel to prevent layout shifting
     during primer selection.
-  - **Auto-activate new valid primer**: Bordered checkbox (default: unchecked).
-    Automatically checks the active checkbox for newly added primers once valid
-    sequences are entered.
+  - **Auto-activate new valid primer**: Bordered checkbox (default: checked).
+    Automatically checks the active checkbox for newly added or pasted primers
+    once both a non-empty name and a valid sequence are entered.
   - **Show primer temperature column**: Bordered checkbox (default: unchecked).
     Displays an extra $T_m$ column in the primer table showing live melting
     temperature calculations.
   - **Primer temperature colour scheme**: Dropdown palette selector (`None`
-    [default], `Cool-Warm`, `Traffic Light`) for background colour-coding of
-    $T_m$ values in the primer list.
+    [default], `Cool-Warm`, `Traffic Light`) for text colour-coding of $T_m$
+    values in the primer list.
 - **Primer Melting Temperature (Tm)**:
   - **Tm Calculation Method**: Dropdown selector for the algorithm:
     - **SantaLucia 1998 / Owczarzy 2008 (Default)**: Nearest-neighbour
@@ -124,11 +123,10 @@ PCR replication calculations.
   - **Primer label orientation**: Dropdown controlling primer name orientation
     on the PCR overview map (`Horizontal` [default], `45°`, `Vertical`).
 - **Replication Origin**:
-  - **Base Pair Weights**: A $15 \\times 5$ interactive table of pairwise
-    weights for primer nucleotides (`G`, `A`, `T`, `C`, IUPAC degenerate codes
-    `M`, `R`, `W`, `S`, `Y`, `K`, `V`, `H`, `D`, `B`, `N`) vs template
-    nucleotides (`G`, `A`, `T`, `C`, `N`), with a **Reset** button to restore
-    defaults.
+  - **Base Pair Weights**: A 15 × 5 interactive table of pairwise weights for
+    primer nucleotides (`G`, `A`, `T`, `C`, IUPAC degenerate codes `M`, `R`,
+    `W`, `S`, `Y`, `K`, `V`, `H`, `D`, `B`, `N`) vs template nucleotides (`G`,
+    `A`, `T`, `C`, `N`), with a **Reset** button to restore defaults.
   - **Match Weights**: An interactive table of positional match weights indexed
     from the primer 3' end (`3' Position` 1–15 plus `Default`), with add (`+`),
     remove (`-`), and **Reset** controls.
@@ -158,9 +156,9 @@ Configures scoring and thresholds for evaluating primer self-dimers and
 cross-dimers in the Primer Dimers View and info panels.
 
 - **Primer Dimer Weights**:
-  - A $15 \\times 15$ interactive table defining pairwise scoring weights for
-    all primer base vs primer base interactions (including IUPAC ambiguous
-    bases), with a **Reset** button to restore default weights.
+  - A 15 × 15 interactive table defining pairwise scoring weights for all primer
+    base vs primer base interactions (including IUPAC ambiguous bases), with a
+    **Reset** button to restore default weights.
   - Default values are derived from Amplify4 thermodynamic binding weights.
 - **Parameters**:
   - **Min Overlap**: Minimum overlap length (in base pairs) required for a
@@ -175,9 +173,9 @@ Configures display options for the self-dimer cards in the
 [Designer 1D View](designer_1d_view.md).
 
 - **Show melting temperature (Tm) on cards**: Bordered checkbox (default:
-  checked). Displays a $T_m$ badge on each self-dimer card header.
+  checked). Displays a $T_m$ badge on each self-dimer card.
 - **Show % AT on cards**: Bordered checkbox (default: checked). Displays a % AT
-  content badge on each self-dimer card header.
+  content badge on each self-dimer card.
 
 ## 6. Designer 2D
 
@@ -186,12 +184,14 @@ Configures display options for pair-wise 2D primer truncation analysis in
 
 - **2D Results Grid colour map scheme**: Dropdown palette selector (`None`,
   `Cool-Warm`, `Traffic Light`, `Blue-Orange` [default], `Greyscale`). Controls
-  the heat map colour scheme for displaying amplicon scores across 2D primer
-  length combination grids.
+  the heat map colour scheme for displaying maximum dimer quality scores across
+  2D primer length combination grids.
 - **Show Reverse-Forward cross-dimer**: Bordered checkbox (default: checked).
-  When enabled, Designer 2D also evaluates and displays the Reverse-Forward
-  cross-dimer alignment (reverse primer 3' end against the forward primer) in
-  addition to the three default dimer alignments.
+  Designer 2D always evaluates all four dimer alignments for aggregate metrics
+  and filtering; when this option is enabled, the Reverse-Forward cross-dimer
+  alignment (forward primer `5' → 3'` on top, reverse primer `3' → 5'` on
+  bottom) is also displayed on the pair cards alongside the other three
+  alignments.
 - **Show melting temperature (Tm) on cards**: Bordered checkbox (default:
   checked). Displays a $T_m$ badge for each primer on the 2D primer pair cards.
 - **Show % AT on cards**: Bordered checkbox (default: checked). Displays a % AT
@@ -210,25 +210,26 @@ file rotation parameters.
   framework (`INFO` [default], `WARNING`, `ERROR`, `CRITICAL`).
 - **File Logging**: Bordered checkbox (default: checked on desktop platforms,
   hidden on web, where *"File logging is not available in web mode."* is shown
-  instead). Enables writing log messages to a disk file. The log rotation
-  controls below are hidden while file logging is disabled.
-- **Log File Path**: Dropdown selector with options:
+  instead). Enables writing log messages to a disk file. On desktop, disabling
+  file logging disables the **Log File Path** dropdown and hides the log
+  rotation controls below.
+- **Log File Path**: Dropdown selector (hidden on web) with options:
   - `(Default)`: Writes to OS-specific application log directory (e.g.
     `~/.config/amplifyp/app.log` or `%APPDATA%\AmplifyP\app.log`).
   - `Select folder`: Launches a directory picker dialogue to select a custom
     destination folder for `app.log`.
-- **Log Rotation**: Bordered checkbox (default: checked on desktop). Enables
-  rotating log files when size limits are reached.
+- **Log Rotation**: Bordered checkbox (default: checked on desktop; hidden on
+  web or while file logging is disabled). Enables rotating log files when size
+  limits are reached.
 - **Max Log Size (MB)**: Dropdown selector for max file size before rotation
-  (`1`, `5` [default], `10`, `20`, `50` MB).
+  (`1`, `5` [default], `10`, `20`, `50` MB). Hidden and disabled on web or while
+  either file logging or log rotation is disabled.
 
-## Reset & Local Persistence
+## Local Persistence
 
-- **Reset to Default Button**: Located at the bottom of the Settings View.
-  Clicking **Reset to Default** opens a confirmation dialogue and, upon
-  confirmation, resets all configuration settings across all tiles to factory
-  defaults, saves the updated state to local storage, reconfigures logging, and
-  refreshes the application UI.
+- **Resetting Preferences**: Use **Reset Settings** inside the **General** tile
+  (see section 1) to restore all configuration values across all tiles to
+  factory defaults.
 - **Storage Locations**:
   - **Desktop Platforms (Linux, macOS, Windows)**: Settings are persisted in
     YAML format at the OS-specific config path (`settings.yaml` under

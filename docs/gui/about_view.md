@@ -9,8 +9,8 @@ and commit texts for copying and following the hyperlinks.
 - **Application Identity**: Displays the application icon, the name
   **AmplifyP**, and a short description: *"A GUI application for PCR replication
   simulation and primer-dimer analysis."*
-- **Version**: The application version string (e.g. `1.21.0`), selectable for
-  copying.
+- **Version**: The application version string and short git SHA (e.g.
+  `1.34.0 (2249bd9)` or `1.34.0 (unknown)`), selectable for copying.
 - **Repository**: A hyperlink to the project source code repository
   (`github.com/fangfufu/AmplifyP`).
 - **Full Git SHA**: The full git commit identifier of the source revision the

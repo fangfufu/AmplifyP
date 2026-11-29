@@ -19,8 +19,10 @@ user control over split panel widths and heights.
   - **Main Horizontal Divider**: Drag the vertical splitter bar (minimum 250 px
     left width) to resize the two side-by-side main panels.
   - **Left Vertical Divider**: Drag the horizontal splitter bar (minimum 110 px
-    top height, default 240 px) to adjust the height of the top-left parameters
-    form relative to the bottom-left primer list.
+    top height; defaults to 2/5 of the viewport height, e.g. 288 px at a 720 px
+    window height, resizing with the window until dragged manually) to adjust
+    the height of the top-left parameters form relative to the bottom-left
+    primer list.
   - **Right Vertical Divider**: Drag the horizontal splitter bar (minimum 70 px
     top height, default 240 px) to adjust chart height relative to the
     bottom-right cards container. Resizing dynamically re-scales and rebuilds
@@ -43,12 +45,15 @@ terminus:
   candidate primers base-by-base from full sequence length down to this minimum
   value. Must be a positive integer greater than 0 and cannot exceed the input
   sequence length.
-- **Max Quality**: Maximum quality score threshold. Integer only (no default).
-  Leave blank for unconstrained quality filtering.
+- **Max Quality**: Maximum quality score threshold. Non-negative integer only
+  (no default). Leave blank for unconstrained quality filtering.
 - **Max Overlap (bp)**: Maximum overlap length constraint. Non-negative integer
   (no default). Leave blank for unconstrained overlap filtering.
 - **Check against template**: Checkbox to enable checking candidate primers
-  against the template DNA sequence defined in the Input view.
+  against the template DNA sequence defined in the Input view. If no template
+  sequence is present in the Input view, an inline form error is shown:
+  *"Template DNA sequence is required when check against template is enabled.
+  Please enter a template in the Input view."*
 - **Max Binding Sites**: Maximum number of template binding sites (replication
   origins) allowed for each candidate primer. Enabled when "Check against
   template" is checked. Leave blank ("Unconstrained if empty") to evaluate and
@@ -63,9 +68,10 @@ terminus:
     (default file name `designer_1d_parameters.yaml`).
   - **Load Button**: Opens a file picker dialogue to import parameters from a
     `.yaml` or `.yml` file. Automatically populates input fields, clears
-    previous errors, and executes analysis.
+    previous errors, and executes analysis. Unavailable while an analysis is
+    running.
   - **Clear All Button**: Clears all form parameters and the analysis results
-    (primer list, chart, and cards).
+    (primer list, chart, and cards). Unavailable while an analysis is running.
 
 ## Generated Primers List (Bottom-Left Panel)
 
@@ -139,30 +145,32 @@ vertical scrollable list:
     creates a dismissible card positioned at the top of the cards list.
   - If a card for that specific primer step already exists in the list, it is
     automatically raised to the top of the stack.
-  - **Card Contents**:
-  - **Card Header**: Displays title `Self-dimer ({length} nt)` alongside a
-    close/dismiss button and a **Run PCR** button to simulate PCR using the
-    template with this primer.
-  - **Thermodynamic & Base Composition Badges**:
+- **Card Contents**:
+  - **Card Header**: Displays title `Self-dimer ({length} nt)` alongside a **Run
+    PCR** button (to simulate PCR using the template with this primer) and a
+    close/dismiss button.
+  - **Thermodynamic & Base Composition Badges**: Rendered in a wrapping row
+    below the header:
     - **Quality Score**: `Quality: {score}`
     - **Overlap**: `Overlap: {overlap} bp`
+    - **Melting Temperature ($T_m$)**: `Tm: {value:.1f}°C` (displaying the
+      maximum variant $T_m$ and min–max range for degenerate IUPAC primers,
+      prefixed with `~` when approximated above 4,096 variants) calculated using
+      configured thermodynamic settings (shown as `Tm: N/A` when it cannot be
+      calculated). Shown only when the **Show melting temperature (Tm) on
+      cards** setting is enabled (default on).
+    - **% AT Content**: `% AT: {percentage:.1f}%`. Shown only when the **Show %
+      AT on cards** setting is enabled (default on).
     - **Binding Sites**: `Sites: {count}` (if "Check against template" is
       enabled)
-    - **Melting Temperature ($T_m$)**: `Tm: {value:.1f}°C` (displaying the
-      maximum variant $T_m$ and min–max range for degenerate IUPAC primers)
-      calculated using configured thermodynamic settings (shown as `Tm: N/A`
-      when it cannot be calculated). Shown only when the **Show melting
-      temperature (Tm) on cards** setting is enabled (default on).
-    - **% AT Content**: `% AT: {percentage:.1f}%`. Shown only when the **Show %
-      AT on cards** setting is enabled (default off).
   - **Antiparallel Alignment Diagram**: Rendered in a monospace font displaying
     a 3-line structural alignment diagram (primer name lines are omitted on 1D
     cards):
-    1. Top sequence ($5' \\to 3'$)
-    2. Bond interaction line (`|` for strong matches with score $\\ge 10.0$, `:`
-       for weak matches with $0.0 \\le \\text{score} < 10.0$, space for
-       repulsive interactions with $\\text{score} < 0.0$)
-    3. Bottom sequence ($3' \\to 5'$)
+    1. Top sequence (5' → 3')
+    2. Bond interaction line (`|` for strong matches with score ≥ 10.0, `:` for
+       weak matches with 0.0 ≤ score < 10.0, space for repulsive interactions
+       with score < 0.0)
+    3. Bottom sequence (3' → 5')
 - **Individual Dismissal**: Clicking the close button on an individual card
   removes it from the panel.
 

@@ -12,8 +12,8 @@ reactions.
 ## Dimer Hybridisation Analysis
 
 - **Pairwise Evaluation**: The algorithm checks all unique pairs of active
-  primers ($\\frac{N(N+1)}{2}$ combinations for $N$ active primers, including
-  self-dimer pairs).
+  primers ($N(N+1)/2$ combinations for $N$ active primers, including self-dimer
+  pairs).
 - **Antiparallel 3' Alignment**: For each primer pair, the 3' end of the shorter
   primer is aligned against all candidate positions along the longer primer. If
   both primers are of equal length and have distinct sequences, both directional
@@ -29,8 +29,9 @@ reactions.
   - Both filtering parameters, as well as the pairwise weights matrix, can be
     customised in [Settings](settings_view.md).
 - **Automatic Result Caching**: Analysis results are cached in memory and reused
-  while the input state (template and primers) and the GUI settings remain
-  unchanged. Any change to them triggers a re-analysis.
+  while the input state (template and primers) and the primer dimer settings
+  remain unchanged. Any change to them triggers a re-analysis (changes to
+  display-only GUI settings reuse the cached dimers and redraw the cards).
 - **Sorting**: Identified primer dimers are sorted in descending order of
   quality score, presenting the highest-risk interactions at the top of the
   list.
@@ -73,18 +74,16 @@ summary header and an antiparallel sequence alignment diagram:
     (default `5'-...-3'`, or `5' ... 3'` when set to space).
   - Displays a 5-line visually aligned stack:
     1. **Top Primer Name**: Name of the longer primer rendered in bold purple.
-    2. **Top Sequence ($5' \\to 3'$)**: Sequence of the longer primer displayed
-       in standard $5' \\to 3'$ direction (`5'-...-3'`).
+    2. **Top Sequence (5' → 3')**: Sequence of the longer primer displayed in
+       standard 5' → 3' direction (`5'-...-3'`).
     3. **Binding Interface Line**: Visual bond symbols indicating interaction
        strength at each overlapping base position:
-       - `|` (Vertical bar): Strong base pair match (pairwise score $\\ge
-         10.0$).
-       - `:` (Colon): Weak or ambiguous base pair match ($0.0 \\le \\text{score}
-         < 10.0$).
-       - ` ` (Space): Mismatch or repulsive interaction ($\\text{score} < 0.0$).
-    4. **Bottom Sequence ($3' \\to 5'$)**: Sequence of the shorter primer
-       displayed in antiparallel $3' \\to 5'$ orientation (`3'-...-5'`),
-       horizontally indented to match its alignment position.
+       - `|` (Vertical bar): Strong base pair match (pairwise score ≥ 10.0).
+       - `:` (Colon): Weak or ambiguous base pair match (0.0 ≤ score < 10.0).
+       - ` ` (Space): Mismatch or repulsive interaction (score < 0.0).
+    4. **Bottom Sequence (3' → 5')**: Sequence of the shorter primer displayed
+       in antiparallel 3' → 5' orientation (`3'-...-5'`), horizontally indented
+       to match its alignment position.
     5. **Bottom Primer Name**: Name of the shorter primer rendered in bold
        purple, right-padded under its 5' end.
 
