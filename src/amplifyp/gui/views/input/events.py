@@ -261,6 +261,9 @@ def handle_pasted_text(
     from amplifyp.gui.views.input.primer.clipboard import (
         parse_primer_clipboard_text,
     )
+    from amplifyp.gui.views.input.primer.validation import (
+        should_auto_activate_primer,
+    )
 
     parsed = parse_primer_clipboard_text(text)
     if not parsed:
@@ -276,12 +279,22 @@ def handle_pasted_text(
         primers.clear()
         idx = 0
 
+    settings = getattr(input_view, "settings", None)
+    auto_activate = (
+        settings.get("auto_activate_new_valid_primer", True)
+        if settings is not None
+        else True
+    )
+
     for i, new_p in enumerate(parsed):
+        new_p["active"] = auto_activate and should_auto_activate_primer(
+            str(new_p.get("name") or ""), str(new_p.get("seq") or "")
+        )
         target_idx = idx + i
         if target_idx < len(primers):
             primers[target_idx]["name"] = new_p["name"]
             primers[target_idx]["seq"] = new_p["seq"]
-            primers[target_idx]["active"] = False
+            primers[target_idx]["active"] = new_p["active"]
         else:
             primers.append(new_p)
 

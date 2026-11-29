@@ -268,6 +268,8 @@ class PrimerInfoPanel(ft.Card):  # type: ignore[misc]
                 saved_height,
                 self.settings.get("font_size_subheader", 16),
                 self.settings.get("font_size_body", 13),
+                self.settings.get("font_size_default", 14),
+                self.settings.get("font_size_small", 12),
                 self.settings.get("sequence_separator", "Dash ('-')"),
                 GUIColours.dark_mode,
                 GUIColours.colour_deficient_mode,

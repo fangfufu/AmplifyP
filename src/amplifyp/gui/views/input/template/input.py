@@ -108,6 +108,7 @@ class TemplateInput(ft.Container):  # type: ignore[misc]
             value="Insertion Point After Base: 0",
             size=12,
         )
+        self._last_published_status: str | None = self.status_text.value
 
         self.bases_per_line_label = ft.Text(
             value="Bases per line:",
@@ -586,8 +587,11 @@ class TemplateInput(ft.Container):  # type: ignore[misc]
                 base_offset=new_pos, extent_offset=new_pos
             )
 
+        self._update_status_bar(self.template_sequence.selection, update=False)
+
         try:
             self.update()
+            self._last_published_status = self.status_text.value
         except (RuntimeError, AssertionError):
             pass
 
@@ -620,7 +624,6 @@ class TemplateInput(ft.Container):  # type: ignore[misc]
         update: bool = True,
     ) -> None:
         """Update the status bar text based on text selection and focus."""
-        prev_value = self.status_text.value
         if not self._is_focused:
             self.status_text.value = f"Total Bases: {self._cleaned_len}"
         else:
@@ -658,9 +661,10 @@ class TemplateInput(ft.Container):  # type: ignore[misc]
                     f"Insertion Point After Base: {self._cleaned_len}"
                 )
 
-        if update and self.status_text.value != prev_value:
+        if update and self.status_text.value != self._last_published_status:
             try:
                 if is_control_mounted(self.status_bar):
                     self.status_bar.update()
+                    self._last_published_status = self.status_text.value
             except (RuntimeError, AssertionError):
                 pass

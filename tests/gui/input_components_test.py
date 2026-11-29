@@ -2617,3 +2617,130 @@ def test_primer_components_uncovered_branches() -> None:
         ),
     ):
         tpl_input._update_status_bar(update=True)
+
+
+def test_primer_info_panel_refreshes_on_font_size_changes() -> None:
+    """Test PrimerInfoPanel rebuilds DimerCard on font size changes."""
+    mock_page = MagicMock(spec=ft.Page)
+    settings = GUISettings()
+    input_data = GUIInput(
+        primers=[
+            {
+                "name": "SelfDimer",
+                "seq": "ACGTACGTACGTACGTACGT",
+                "active": True,
+            }
+        ]
+    )
+    view = InputView(mock_page, input_data, settings)
+    panel = view.primer_input.primer_info_panel
+    view.primer_input.focused_primer_index = 0
+
+    view.primer_input._update_primer_info_panel()
+    first_card = panel.info_dimer_card_container.content
+    assert first_card is not None
+
+    # Changing font_size_default should reconstruct DimerCard
+    settings["font_size_default"] = settings.get("font_size_default", 14) + 2
+    view.primer_input._update_primer_info_panel()
+    second_card = panel.info_dimer_card_container.content
+    assert second_card is not None
+    assert second_card is not first_card
+
+    # Changing font_size_small should reconstruct DimerCard
+    settings["font_size_small"] = settings.get("font_size_small", 12) + 2
+    view.primer_input._update_primer_info_panel()
+    third_card = panel.info_dimer_card_container.content
+    assert third_card is not None
+    assert third_card is not second_card
+
+
+@pytest.mark.asyncio  # type: ignore[untyped-decorator]
+async def test_paste_primers_auto_activate_and_preserve_inactive() -> None:
+    """Test pasted valid primers activate while existing inactive stay off."""
+    from amplifyp.gui.views.input.events import handle_pasted_text
+
+    mock_page = MagicMock(spec=ft.Page)
+    settings = GUISettings()
+    settings["auto_activate_new_valid_primer"] = True
+    input_data = GUIInput(
+        primers=[{"name": "Existing", "seq": "ACGTACGT", "active": False}]
+    )
+    view = InputView(mock_page, input_data, settings)
+    view.update_ui()
+
+    # 1. paste_primers_click with valid and invalid records
+    with patch(
+        "flet.Clipboard.get",
+        new_callable=AsyncMock,
+        return_value="PastedValid\tGGGGCCCC\nPastedInvalid\tZZZZ",
+    ):
+        await paste_primers_click(view.primer_input, None)
+
+    assert input_data.primers[0]["active"] is False
+    assert input_data.primers[1]["name"] == "PastedValid"
+    assert input_data.primers[1]["active"] is True
+    assert input_data.primers[2]["name"] == "PastedInvalid"
+    assert input_data.primers[2]["active"] is False
+
+    # 2. handle_pasted_text with auto_activate_new_valid_primer=True
+    handle_pasted_text(
+        view, "DirectPaste\tATCGATCG", 1, "name", MagicMock(spec=ft.TextField)
+    )
+    assert input_data.primers[0]["active"] is False
+    assert input_data.primers[1]["name"] == "DirectPaste"
+    assert input_data.primers[1]["active"] is True
+
+    # 3. paste_primers_click with auto_activate_new_valid_primer=False
+    settings["auto_activate_new_valid_primer"] = False
+    with patch(
+        "flet.Clipboard.get",
+        new_callable=AsyncMock,
+        return_value="PastedOff\tTTTTAAAA",
+    ):
+        await paste_primers_click(view.primer_input, None)
+
+    assert input_data.primers[-1]["name"] == "PastedOff"
+    assert input_data.primers[-1]["active"] is False
+
+
+def test_template_input_status_bar_pending_publish_on_selection() -> None:
+    """Test locally updated status bar is still published on selection event."""
+    mock_page = MagicMock(spec=ft.Page)
+    input_data = GUIInput(template="ACGT")
+    settings = GUISettings()
+    view = InputView(mock_page, input_data, settings)
+    ti = view.template_input
+    ti._is_focused = True
+    ti.template_sequence.value = "ACGTACGT"
+    ti.template_sequence.selection = ft.TextSelection(
+        base_offset=4, extent_offset=4
+    )
+
+    # sync_to_state updates status_text locally without publishing
+    ti.sync_to_state()
+    assert ti.status_text.value == "Insertion Point After Base: 4"
+
+    # Subsequent selection event with the same status must still publish
+    sel_event = MagicMock()
+    sel_event.selection = ft.TextSelection(base_offset=4, extent_offset=4)
+    with (
+        patch(
+            "amplifyp.gui.views.input.template.input.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(ti.status_bar, "update") as mock_status_update,
+    ):
+        ti._handle_selection_change(sel_event)
+        mock_status_update.assert_called_once()
+
+    # _handle_change publishes status via self.update()
+    ti.template_sequence.value = "ACGTACGTACGT"
+    ti.template_sequence.selection = ft.TextSelection(
+        base_offset=8, extent_offset=8
+    )
+    with patch.object(ti, "update") as mock_self_update:
+        ti._handle_change(MagicMock())
+        mock_self_update.assert_called_once()
+        assert ti.status_text.value == "Insertion Point After Base: 8"
+        assert ti._last_published_status == "Insertion Point After Base: 8"
