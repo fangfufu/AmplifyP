@@ -59,6 +59,7 @@ class PrimerActionController:
             idx: Zero-based index of the clicked primer row.
             name_edit: The name TextField control to focus.
         """
+        ft.context.disable_auto_update()
         owner = self.owner
         self._click_a = None
         self._click_b = None
@@ -105,6 +106,7 @@ class PrimerActionController:
             idx: Zero-based index of the clicked primer row.
             _name_edit: The name TextField control (unused).
         """
+        ft.context.disable_auto_update()
         owner = self.owner
 
         # Reset anchor if it is out of bounds due to list mutations
@@ -372,6 +374,7 @@ class PrimerActionController:
 
     def handle_drag_start(self, start_idx: int, _e: ft.DragStartEvent) -> None:
         """Handle start of drag reordering on a primer row."""
+        ft.context.disable_auto_update()
         primers = self.owner.input_data.primers
         self.owner.selected_indices = {
             i for i in self.owner.selected_indices if 0 <= i < len(primers)
@@ -408,6 +411,7 @@ class PrimerActionController:
         self, _start_idx: int, e: ft.DragUpdateEvent
     ) -> None:
         """Handle live drag-and-drop reordering of contiguous rows."""
+        ft.context.disable_auto_update()
         self._click_a = None
         self._click_b = None
         if not hasattr(self, "drag_block") or not self.drag_block:
@@ -475,6 +479,7 @@ class PrimerActionController:
 
     def handle_drag_end(self, _start_idx: int, _e: ft.DragEndEvent) -> None:
         """Handle end of drag reordering on a primer row."""
+        ft.context.disable_auto_update()
         if hasattr(self, "drag_block"):
             delattr(self, "drag_block")
 

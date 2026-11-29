@@ -370,16 +370,22 @@ class GUIController:
         if sync and self.input_view is not None:  # pyright: ignore[reportUnnecessaryComparison]
             self.input_view.sync_to_state()
 
+        changed = False
         btn = self.pcr_button_ref.current
         if btn:
-            btn.disabled = False
-            btn.text = "PCR"  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
+            if btn.disabled is not False:
+                btn.disabled = False
+                changed = True
+            if getattr(btn, "text", None) != "PCR":
+                btn.text = "PCR"  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
+                changed = True
 
         dimers_btn = self.dimers_button_ref.current
-        if dimers_btn:
+        if dimers_btn and dimers_btn.disabled is not False:
             dimers_btn.disabled = False
+            changed = True
 
-        if update_page:
+        if update_page and changed:
             self.page.update()
 
     def on_settings_change(self, e: ft.ControlEvent | None = None) -> None:
@@ -390,7 +396,17 @@ class GUIController:
         Args:
             e: The Flet control event triggering the change.
         """
-        self.apply_theme()
+        changed_keys: tuple[str, ...] | None = getattr(
+            self.settings_view, "_last_changed_keys", None
+        )
+        if self.settings_view is not None:  # pyright: ignore[reportUnnecessaryComparison]
+            self.settings_view._last_changed_keys = None
+
+        needs_theme_refresh = changed_keys is None or any(
+            k in ("dark_mode", "colour_deficient") for k in changed_keys
+        )
+        if needs_theme_refresh:
+            self.apply_theme()
 
         # Only update the active view immediately to prevent lag!
         active_view = self.view_container.content
@@ -402,13 +418,34 @@ class GUIController:
         else:
             self.input_view_dirty = True
 
-        if active_view == self.settings_view:
+        needs_settings_ui_refresh = (
+            changed_keys is None
+            or needs_theme_refresh
+            or any(
+                k == "font_family"
+                or k.startswith(
+                    (
+                        "font_size_",
+                        "log_",
+                        "match_weight_",
+                        "run_weight_",
+                        "bp_score_",
+                        "pd_score_",
+                    )
+                )
+                for k in changed_keys
+            )
+        )
+        if active_view == self.settings_view and needs_settings_ui_refresh:
             self.settings_view.update_ui()
 
         self.update_pcr_button_state(
             sync=not self.input_view_dirty, update_page=False
         )
-        self.settings.save_to_local(self.page)
+        if changed_keys is None:
+            self.settings.save_to_local(self.page)
+        elif changed_keys:
+            self.settings.save_to_local(self.page, keys=changed_keys)
 
         if active_view == self.designer_view:
             self.designer_view.update_ui()
@@ -425,7 +462,7 @@ class GUIController:
             self.pcr_view.run_pcr(keep_cards=True, refresh_cards=True)
         elif active_view == self.dimers_view:
             self.dimers_view.run_analysis()
-        else:
+        elif active_view != self.settings_view or needs_settings_ui_refresh:
             self.page.update()
 
     def _get_last_state_path(self) -> Path:

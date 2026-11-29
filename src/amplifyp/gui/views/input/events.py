@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import flet as ft  # type: ignore[import-not-found, unused-ignore]
 
+from amplifyp.gui.utils.gui_helpers import is_control_mounted
 from amplifyp.gui.views.input.primer.row import PrimerRow
 
 
@@ -105,6 +106,7 @@ def handle_field_focus(input_view: Any, e: ft.Event[ft.TextField]) -> None:
 
 def handle_field_blur(input_view: Any, e: ft.Event[ft.TextField]) -> None:
     """Handle blur on input fields to trigger results update."""
+    ft.context.disable_auto_update()
     if (
         input_view._currently_focused_control is not None
         and input_view._currently_focused_control != e.control
@@ -130,9 +132,12 @@ def handle_field_blur(input_view: Any, e: ft.Event[ft.TextField]) -> None:
             err = input_view.primer_input.validation_errors[idx]
             for row in input_view.primer_input.primers_list.controls:
                 if isinstance(row, PrimerRow) and row.idx == idx:
-                    row.set_error(err)
+                    if row.set_error(err) and is_control_mounted(row):
+                        try:
+                            row.update()
+                        except RuntimeError:
+                            pass
                     break
-            input_view.app_page.update()
 
     if input_view.on_stop_editing_callback:
         input_view.on_stop_editing_callback(None)
@@ -173,6 +178,17 @@ def auto_add_empty_row_if_needed(input_view: Any, control: ft.Control) -> None:
 
 def on_change_handler(input_view: Any, e: ft.Event | None) -> None:
     """Handle change in input fields."""
+    ft.context.disable_auto_update()
+    ctrl = getattr(e, "control", None) if e is not None else None
+    if ctrl is not None and ctrl in (
+        input_view.template_sequence,
+        input_view.template_circular,
+    ):
+        input_view.template_input.sync_to_state()
+        if input_view.on_change:
+            input_view.on_change(e)
+        return
+
     if (
         e
         and hasattr(e, "control")
@@ -207,6 +223,11 @@ def on_change_handler(input_view: Any, e: ft.Event | None) -> None:
                         base_offset=len(cleaned_val),
                         extent_offset=len(cleaned_val),
                     )
+                    try:
+                        if is_control_mounted(e.control):
+                            e.control.update()
+                    except RuntimeError:
+                        pass
                     input_view._handle_field_submit(e)
                     return
 
@@ -215,6 +236,11 @@ def on_change_handler(input_view: Any, e: ft.Event | None) -> None:
                 ]
                 if "\t" not in val and len(non_empty_lines) <= 1:
                     e.control.value = val.replace("\n", "")
+                    try:
+                        if is_control_mounted(e.control):
+                            e.control.update()
+                    except RuntimeError:
+                        pass
                     input_view._handle_field_submit(e)
                     return
                 input_view._handle_pasted_text(

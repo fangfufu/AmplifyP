@@ -2247,3 +2247,196 @@ def test_format_variant_count_rounding_carryover() -> None:
     assert _format_variant_count(9_999_000) == "1.00e+07"
     assert _format_variant_count(1_234_567) == "1.23e+06"
     assert _format_variant_count(500) == "500"
+
+
+def test_primer_row_tm_and_colour_caching_and_in_place_toggle() -> None:
+    """Test PrimerRow Tm/colour caching, in-place toggle, and stable taps."""
+    from amplifyp.gui.colours import GUIColours
+
+    view, _page, input_data, settings = _setup_test_view()
+    settings["show_primer_temperature"] = False
+    settings["tm_colour_scheme"] = "None"
+    input_data.primers = [
+        {"name": "P1", "seq": "ATGCATGCATGCATGC", "active": True},
+    ]
+    view.update_ui()
+    row = cast("PrimerRow", view.primers_list.controls[0])
+
+    orig_row_content = row._row_content
+    orig_content = row.content
+    orig_detector = row._row_gesture_detector
+    orig_tap = orig_detector.on_tap
+    orig_double_tap = orig_detector.on_double_tap
+
+    # 1. Toggling show_primer_temperature ON mutates _row_content in place
+    settings["show_primer_temperature"] = True
+    settings["tm_colour_scheme"] = "None"
+    with patch.object(
+        settings,
+        "resolve_primer_tm_display",
+        wraps=settings.resolve_primer_tm_display,
+    ) as mock_resolve:
+        assert row.update_tm(settings) is True
+        assert mock_resolve.call_count == 1
+        assert row._row_content is orig_row_content
+        assert row.content is orig_content
+        assert row._row_gesture_detector is orig_detector
+        assert row.tm_container in row._row_content.controls
+        assert row.tm_divider in row._row_content.controls
+
+        # 2. Changing colour scheme or primer name reuses cached Tm
+        settings["tm_colour_scheme"] = "Traffic Light"
+        row.name_field.value = "Renamed"
+        assert row.update_tm(settings) is True
+        assert mock_resolve.call_count == 1
+        traffic_colour = row.tm_text.color
+        assert traffic_colour is not None
+
+        # 3. Repeated call with unchanged state hits colour cache
+        with patch(
+            "amplifyp.gui.views.input.primer.row.tm_colour"
+        ) as mock_colour:
+            assert row.update_tm(settings) is False
+            mock_colour.assert_not_called()
+
+        # 4. Switching scheme to Cool-Warm refreshes colour without Tm recalc
+        settings["tm_colour_scheme"] = "Cool-Warm"
+        assert row.update_tm(settings) is True
+        assert mock_resolve.call_count == 1
+        assert row.tm_text.color is not None
+
+        # 5. Flipping colour_deficient_mode refreshes colour on cache hit
+        prev_def = GUIColours.colour_deficient_mode
+        try:
+            GUIColours.colour_deficient_mode = not prev_def
+            row.update_tm(settings)
+            assert mock_resolve.call_count == 1
+        finally:
+            GUIColours.colour_deficient_mode = prev_def
+
+        # 6. Toggling show_primer_temperature OFF mutates _row_content in place
+        settings["show_primer_temperature"] = False
+        assert row.update_tm(settings) is True
+        assert row._row_content is orig_row_content
+        assert row.tm_container not in row._row_content.controls
+        assert row.tm_divider not in row._row_content.controls
+
+    # 7. update_index preserves bound tap handlers without creating closures
+    row.update_index(
+        5,
+        view.primer_input.action_controller.handle_row_click,
+        view.primer_input.action_controller.handle_row_double_click,
+    )
+    assert row._row_gesture_detector.on_tap == orig_tap
+    assert row._row_gesture_detector.on_double_tap == orig_double_tap
+
+
+def test_primer_list_isolation_auto_update_and_mounted_guards() -> None:
+    """Test PrimerList isolation, mounted checks, auto-update, and fast path."""
+    import weakref
+
+    from amplifyp.gui.utils.gui_helpers import (
+        handle_keyboard_event,
+        is_control_mounted,
+    )
+
+    view, _page, input_data, settings = _setup_test_view()
+    input_data.primers = [
+        {"name": "P1", "seq": "ATGCATGCATGCATGC", "active": True},
+        {"name": "P2", "seq": "GCTAGCTAGCTAGCTA", "active": True},
+    ]
+    settings["show_primer_temperature"] = True
+    settings["tm_colour_scheme"] = "Traffic Light"
+    view.update_ui()
+
+    primers_list = view.primer_input.primers_list
+    assert primers_list.is_isolated() is True
+
+    # Verify is_control_mounted handles WeakValueDictionary session index
+    mounted_ctrl = ft.Text("hi")
+    mounted_index: weakref.WeakValueDictionary[int, ft.BaseControl] = (
+        weakref.WeakValueDictionary()
+    )
+    mock_session = MagicMock()
+    mock_session.index = mounted_index
+    fake_page = MagicMock()
+    fake_page.session = mock_session
+    with patch.object(
+        type(mounted_ctrl),
+        "page",
+        new=property(lambda _self: fake_page),
+    ):
+        assert is_control_mounted(mounted_ctrl) is False
+        mounted_index[mounted_ctrl._i] = mounted_ctrl
+        assert is_control_mounted(mounted_ctrl) is True
+
+    # Verify high-frequency handlers disable Flet auto-update
+    row0 = cast("PrimerRow", primers_list.controls[0])
+    with patch.object(ft.context, "disable_auto_update") as mock_disable:
+        scroll_ev = MagicMock(spec=ft.OnScrollEvent)
+        scroll_ev.pixels = 120.0
+        primers_list._on_scroll(scroll_ev)
+        assert mock_disable.call_count == 1
+
+        sel_ev = MagicMock()
+        sel_ev.control = row0.seq_field
+        row0._on_selection_change(sel_ev)
+        assert mock_disable.call_count == 2
+
+        tpl_sel_ev = MagicMock()
+        tpl_sel_ev.selection = None
+        view.template_input._handle_selection_change(tpl_sel_ev)
+        assert mock_disable.call_count == 3
+
+        kb_ctrl = MagicMock()
+        kb_ctrl.view_container.content = view
+        kb_ctrl.input_view = view
+        kb_ev = MagicMock(spec=ft.KeyboardEvent)
+        kb_ev.key = "A"
+        kb_ev.ctrl = False
+        kb_ev.meta = False
+        kb_ev.shift = False
+        handle_keyboard_event(kb_ctrl, kb_ev)
+        assert mock_disable.call_count == 4
+
+    # Verify sync_to_state only marks modified rows dirty
+    row0.seq_field.value = "ATGCATGCATGCATGCG"
+    with patch.object(
+        view.primer_input,
+        "_update_row_highlights",
+        wraps=view.primer_input._update_row_highlights,
+    ) as mock_highlights:
+        view.primer_input.sync_to_state()
+        mock_highlights.assert_called_once()
+        _, kwargs = mock_highlights.call_args
+        assert kwargs["only_changed"] is True
+        assert kwargs["extra_dirty_rows"] == [row0]
+
+    # Verify template-only on_change skips primer list sync
+    tpl_change_ev = MagicMock()
+    tpl_change_ev.control = view.template_sequence
+    with patch.object(view.primer_input, "sync_to_state") as mock_primer_sync:
+        view._on_change_handler(tpl_change_ev)
+        mock_primer_sync.assert_not_called()
+
+    # Verify PrimerInfoPanel caches identical renders
+    info_panel = view.primer_input.primer_info_panel
+    with patch(
+        "amplifyp.dimer.PrimerDimerGenerator.generate_primer_dimer",
+        wraps=None,
+    ) as mock_dimer:
+        mock_dimer.return_value = MagicMock(overlap=0, quality=0)
+        info_panel.update_panel(
+            focused_idx=0,
+            input_data=input_data,
+            app_page=view.app_page,
+            on_update_highlights=MagicMock(),
+        )
+        assert mock_dimer.call_count == 1
+        info_panel.update_panel(
+            focused_idx=0,
+            input_data=input_data,
+            app_page=view.app_page,
+            on_update_highlights=MagicMock(),
+        )
+        assert mock_dimer.call_count == 1

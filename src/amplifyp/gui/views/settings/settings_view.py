@@ -60,6 +60,8 @@ class SettingsView(ft.ListView):  # type: ignore[misc]
         self.on_update_found = on_update_found
 
         self.settings_map: dict[str, Any] = {}
+        self._last_changed_keys: tuple[str, ...] | None = None
+        self._last_synced_settings: dict[str, Any] = {}
 
         header_size = self.settings.get("font_size_header", 18)
         font_size_default = self.settings.get("font_size_default", 14)
@@ -365,9 +367,11 @@ class SettingsView(ft.ListView):  # type: ignore[misc]
         self.replication_tile.update_ui()
         self.dimer_tile.update_ui()
         self.diagnostics_tile.update_ui()
+        self._last_synced_settings = self.settings.to_dict()
 
     def _on_change_handler(self, e: ft.ControlEvent) -> None:
         """Handle change in settings fields."""
+        ft.context.disable_auto_update()
         # Sync the triggering control's value first (Dropdown .value may not
         # be updated yet when on_select fires in Flet).
         ctrl = getattr(e, "control", None)
@@ -377,12 +381,31 @@ class SettingsView(ft.ListView):  # type: ignore[misc]
                     self.settings[k] = ctrl.value
                     break
         self.sync_to_state()
-        self._reconfigure_logging()
+        after = self.settings.to_dict()
+        before = self._last_synced_settings
+        deleted_keys = before.keys() - after.keys()
+        if deleted_keys:
+            self._last_changed_keys = None
+        else:
+            changed_keys = tuple(
+                k
+                for k, v in after.items()
+                if k not in before
+                or type(before[k]) is not type(v)
+                or before[k] != v
+            )
+            self._last_changed_keys = changed_keys
+        self._last_synced_settings = after
+        if self._last_changed_keys is None or any(
+            k.startswith("log_") for k in self._last_changed_keys
+        ):
+            self._reconfigure_logging()
         if self.on_change:
             self.on_change(e)
 
     def _on_external_settings_loaded(self) -> None:
         """Apply externally loaded settings without overwriting from widgets."""
+        self._last_changed_keys = None
         self._reconfigure_logging()
         if self.on_change:
             self.on_change(cast(Any, None))
@@ -394,6 +417,7 @@ class SettingsView(ft.ListView):  # type: ignore[misc]
 
     def _on_reset_handler(self, *args: Any) -> None:
         """Handle reset to default button click."""
+        self._last_changed_keys = None
         self.settings.reset_to_defaults()
         self._reconfigure_logging()
         if self.on_reset:

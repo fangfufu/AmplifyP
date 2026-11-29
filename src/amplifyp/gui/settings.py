@@ -238,8 +238,14 @@ class GUISettings:
                     value = float(value)
                 except (ValueError, TypeError):
                     pass
-        self._settings[key] = value
-        self._invalidate_caches()
+        unchanged = (
+            key in self._settings
+            and type(self._settings[key]) is type(value)
+            and self._settings[key] == value
+        )
+        if not unchanged:
+            self._settings[key] = value
+            self._invalidate_caches()
         if key == "colour_deficient":
             val = value
             if isinstance(val, str):

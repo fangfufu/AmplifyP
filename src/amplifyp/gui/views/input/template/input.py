@@ -26,7 +26,10 @@ from amplifyp.gui.colours import GUIColours
 from amplifyp.gui.settings import GUISettings
 from amplifyp.gui.user_data import GUIInput
 from amplifyp.gui.utils.data_helpers import clean_sequence
-from amplifyp.gui.utils.gui_helpers import NotificationHelper
+from amplifyp.gui.utils.gui_helpers import (
+    NotificationHelper,
+    is_control_mounted,
+)
 
 from .casing import change_selection_case
 from .file_manager import load_template_click, save_template_click
@@ -550,6 +553,7 @@ class TemplateInput(ft.Container):  # type: ignore[misc]
 
     def _handle_change(self, e: ft.ControlEvent) -> None:
         """Handle template text changes, updating gutter line numbers."""
+        ft.context.disable_auto_update()
         sel = self.template_sequence.selection
         clean_idx = 0
         has_selection = sel is not None and sel.is_valid
@@ -603,6 +607,7 @@ class TemplateInput(ft.Container):  # type: ignore[misc]
 
     def _handle_selection_change(self, e: ft.ControlEvent) -> None:
         """Handle selection change event on the template text field."""
+        ft.context.disable_auto_update()
         self._update_status_bar(getattr(e, "selection", None))
 
     def _count_bases(self, prefix: str) -> int:
@@ -615,6 +620,7 @@ class TemplateInput(ft.Container):  # type: ignore[misc]
         update: bool = True,
     ) -> None:
         """Update the status bar text based on text selection and focus."""
+        prev_value = self.status_text.value
         if not self._is_focused:
             self.status_text.value = f"Total Bases: {self._cleaned_len}"
         else:
@@ -652,13 +658,9 @@ class TemplateInput(ft.Container):  # type: ignore[misc]
                     f"Insertion Point After Base: {self._cleaned_len}"
                 )
 
-        if update:
+        if update and self.status_text.value != prev_value:
             try:
-                page = self.status_bar.page
-            except RuntimeError:
-                page = None
-            if page:
-                try:
+                if is_control_mounted(self.status_bar):
                     self.status_bar.update()
-                except (RuntimeError, AssertionError):
-                    pass
+            except (RuntimeError, AssertionError):
+                pass

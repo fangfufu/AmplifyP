@@ -22,9 +22,15 @@ from typing import TYPE_CHECKING
 
 import flet as ft
 
+from amplifyp.gui.utils.gui_helpers import is_control_mounted
+
 from .row import PrimerRow
 
 logger = logging.getLogger(__name__)
+
+# Maximum number of individual row.update() calls before coalescing into a
+# single PrimerList.update() patch.
+_MAX_INDIVIDUAL_ROW_UPDATES = 20
 
 if TYPE_CHECKING:
     from .input import PrimerInput
@@ -54,12 +60,17 @@ class PrimerList(ft.ListView):  # type: ignore[misc]
         self.scroll_pixels = 0.0
         self.viewport_dimension = 600.0
 
+    def is_isolated(self) -> bool:
+        """Isolate primer rows from unrelated ancestor page.update() diffs."""
+        return True
+
     def _on_scroll(self, e: ft.OnScrollEvent) -> None:
         """Update the cached scroll position and viewport dimension.
 
         Args:
             e: The Flet scroll event containing pixel position.
         """
+        ft.context.disable_auto_update()
         self.scroll_pixels = e.pixels
 
     def update_list_ui(self) -> None:
@@ -166,9 +177,13 @@ class PrimerList(ft.ListView):  # type: ignore[misc]
 
         self.update_row_highlights()
         self.primer_input._update_primer_info_panel()
-        self.primer_input._update_header_checkbox_state()
+        self.primer_input._update_header_checkbox_state(update=False)
 
-    def update_row_highlights(self, only_changed: bool = False) -> None:
+    def update_row_highlights(
+        self,
+        only_changed: bool = False,
+        extra_dirty_rows: list[PrimerRow] | None = None,
+    ) -> None:
         """Update background colours of all row containers.
 
         Highlights rows based on selection (focused primer),
@@ -176,7 +191,10 @@ class PrimerList(ft.ListView):  # type: ignore[misc]
 
         Args:
             only_changed: When True, only update individual rows whose
-                background colour changed instead of updating the whole list.
+                background colour (or caller-supplied dirty state) changed
+                instead of updating the whole list.
+            extra_dirty_rows: Additional rows whose internal controls changed
+                and should be updated when ``only_changed`` is True.
         """
         dup_indices = self.primer_input._get_duplicate_indices()
         validation_errors = getattr(self.primer_input, "validation_errors", [])
@@ -206,11 +224,22 @@ class PrimerList(ft.ListView):  # type: ignore[misc]
                 )
                 if row.bgcolor != prev_bgcolor:
                     changed_rows.append(row)
+
+        if only_changed and extra_dirty_rows:
+            seen_ids = {id(r) for r in changed_rows}
+            for row in extra_dirty_rows:
+                if id(row) not in seen_ids:
+                    changed_rows.append(row)
+                    seen_ids.add(id(row))
+
         try:
-            if self.page:
-                if only_changed:
+            if is_control_mounted(self):
+                if (
+                    only_changed
+                    and len(changed_rows) <= _MAX_INDIVIDUAL_ROW_UPDATES
+                ):
                     for row in changed_rows:
-                        if row.page:
+                        if is_control_mounted(row):
                             row.update()
                 else:
                     self.update()

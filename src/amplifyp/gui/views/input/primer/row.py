@@ -118,6 +118,8 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
         self.idx = idx
         self.settings = settings
         self._handle_field_blur = handle_field_blur
+        self._on_row_click = on_row_click
+        self._on_row_double_click = on_row_double_click
         self.is_last_row = is_last_row
         show_temp = self.settings.get("show_primer_temperature", False)
         scheme = self.settings.get("tm_colour_scheme", "None")
@@ -126,7 +128,13 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
             seq, name, show_temp, self.settings
         )
         self._last_tm_cache_key = self._tm_cache_key(
-            seq, name, show_temp, scheme, self.settings
+            seq, show_temp, self.settings
+        )
+        self._last_tm_colour_key: tuple[float | None, str, bool, bool] = (
+            self._tm_value,
+            scheme,
+            GUIColours.dark_mode,
+            GUIColours.colour_deficient_mode,
         )
 
         _tm_colour = (
@@ -182,11 +190,8 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
             on_pan_end=lambda e: (
                 on_drag_end(self.idx, e) if on_drag_end else None
             ),
-            on_tap=lambda e: on_row_click(self.idx, self.name_field),
-            on_double_tap=lambda e: on_row_double_click(
-                self.idx,
-                self.name_field,
-            ),
+            on_tap=self._handle_row_tap,
+            on_double_tap=self._handle_row_double_tap,
             mouse_cursor=ft.MouseCursor.CLICK,
             content=ft.Container(
                 content=self._drag_icon,
@@ -296,7 +301,8 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
         )
 
         self._row_gesture_detector = ft.GestureDetector(
-            on_tap=lambda e: on_row_click(self.idx, self.name_field),
+            on_tap=self._handle_row_tap,
+            on_double_tap=self._handle_row_double_tap,
             mouse_cursor=ft.MouseCursor.CLICK,
             expand=True,
             content=self._row_content,
@@ -309,8 +315,17 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
         )
         self.height = 30
 
+    def _handle_row_tap(self, _e: ft.Event) -> None:
+        """Delegate row tap to the registered click callback."""
+        self._on_row_click(self.idx, self.name_field)
+
+    def _handle_row_double_tap(self, _e: ft.Event) -> None:
+        """Delegate row double-tap to the registered double-click callback."""
+        self._on_row_double_click(self.idx, self.name_field)
+
     def _on_selection_change(self, e: ft.Event) -> None:
         """Handle selection change for name or seq field."""
+        ft.context.disable_auto_update()
         sel = (
             getattr(e.control, "selection", None)
             if hasattr(e, "control")
@@ -323,6 +338,7 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
 
     def _on_blur(self, e: ft.Event[ft.TextField]) -> None:
         """Handle blur for name or seq field, scrolling to top first."""
+        ft.context.disable_auto_update()
         scroll_target: ft.ListView = (
             self.name_scroll
             if e.control.data["field"] == "name"
@@ -392,7 +408,7 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
         else:
             self.bgcolor = None
 
-    def set_error(self, err: dict[str, str | None] | str | None) -> None:
+    def set_error(self, err: dict[str, str | None] | str | None) -> bool:
         """Update error state for the row.
 
         Field-level error messages are omitted in favour of row background
@@ -402,15 +418,31 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
         Args:
             err: Error dict with 'name' and 'seq' keys, a string error
                 message, or None to clear errors.
+
+        Returns:
+            True if any displayed error state changed on this row.
         """
-        self.name_field.error = None
-        self.seq_field.error = None
         if isinstance(err, dict):
             msgs = [m for m in (err.get("name"), err.get("seq")) if m]
-            self.tooltip = "; ".join(msgs) if msgs else None
+            new_tooltip: str | None = "; ".join(msgs) if msgs else None
         else:
-            self.tooltip = err or None
-        self.checkbox.disabled = False
+            new_tooltip = err or None
+        current_tooltip: Any = getattr(self, "tooltip", None)
+        changed = (
+            self.name_field.error is not None
+            or self.seq_field.error is not None
+            or current_tooltip != new_tooltip
+            or self.checkbox.disabled is not False
+        )
+        if self.name_field.error is not None:
+            self.name_field.error = None
+        if self.seq_field.error is not None:
+            self.seq_field.error = None
+        if current_tooltip != new_tooltip:
+            self.tooltip = new_tooltip
+        if self.checkbox.disabled is not False:
+            self.checkbox.disabled = False
+        return changed
 
     def update_index(
         self,
@@ -425,6 +457,10 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
             on_row_click: Callback when the row container is clicked.
             on_row_double_click: Callback for double-click on row.
         """
+        self._on_row_click = on_row_click
+        self._on_row_double_click = on_row_double_click
+        if self.idx == new_idx and getattr(self, "data", None) == new_idx:
+            return
         self.data = new_idx
         self.idx = new_idx
         name_cursor = self.name_field.data.get("cursor_pos", 0)
@@ -439,20 +475,6 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
             "field": "seq",
             "cursor_pos": seq_cursor,
         }
-
-        # Update click handler with the new index
-        self._row_gesture_detector.on_tap = lambda e: on_row_click(
-            new_idx, self.name_field
-        )
-        self._row_gesture_detector.on_double_tap = lambda e: (
-            on_row_double_click(new_idx, self.name_field)
-        )
-        self.drag_handle.on_tap = lambda e: on_row_click(
-            new_idx, self.name_field
-        )
-        self.drag_handle.on_double_tap = lambda e: on_row_double_click(
-            new_idx, self.name_field
-        )
 
     @staticmethod
     def _compute_tm_display(
@@ -508,19 +530,15 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
     @staticmethod
     def _tm_cache_key(
         seq_val: str | None,
-        name_val: str | None,
         show_temp: bool,
-        scheme: str,
         settings: GUISettings,
     ) -> tuple[Any, ...]:
-        """Build a cache key covering primer inputs and Tm configuration."""
+        """Build a cache key covering primer sequence and Tm configuration."""
         if not show_temp:
-            return (seq_val, name_val, False, scheme)
+            return (False,)
         return (
             seq_val,
-            name_val,
             True,
-            scheme,
             settings.get(
                 "tm_method", "SantaLucia 1998 / Owczarzy 2008 (Default)"
             ),
@@ -532,47 +550,79 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
     ) -> None:
         """Refresh sequence font family and theme divider colours."""
         self.settings = settings
-        self.seq_field.text_style = ft.TextStyle(font_family=font_family)
-        self._drag_icon.color = GUIColours.DIVIDER_GREY
-        self.active_divider.bgcolor = GUIColours.DIVIDER_GREY
-        if isinstance(self.divider.content, ft.Container):
-            self.divider.content.bgcolor = GUIColours.DIVIDER_GREY
-        self.tm_divider.bgcolor = GUIColours.DIVIDER_GREY
-        self.tm_text.size = settings.get("font_size_body", 13)
+        if (
+            self.seq_field.text_style is None
+            or self.seq_field.text_style.font_family != font_family
+        ):
+            self.seq_field.text_style = ft.TextStyle(font_family=font_family)
+        divider_colour = GUIColours.DIVIDER_GREY
+        if self._drag_icon.color != divider_colour:
+            self._drag_icon.color = divider_colour
+        if self.active_divider.bgcolor != divider_colour:
+            self.active_divider.bgcolor = divider_colour
+        if (
+            isinstance(self.divider.content, ft.Container)
+            and self.divider.content.bgcolor != divider_colour
+        ):
+            self.divider.content.bgcolor = divider_colour
+        if self.tm_divider.bgcolor != divider_colour:
+            self.tm_divider.bgcolor = divider_colour
+        body_size = settings.get("font_size_body", 13)
+        if self.tm_text.size != body_size:
+            self.tm_text.size = body_size
 
-    def update_tm(self, settings: GUISettings) -> None:
-        """Update the displayed Tm in-place based on the current sequence."""
+    def _apply_tm_colour(self, scheme: str) -> bool:
+        """Apply the Tm text colour if the value or active palette changed."""
+        colour_key = (
+            self._tm_value,
+            scheme,
+            GUIColours.dark_mode,
+            GUIColours.colour_deficient_mode,
+        )
+        if getattr(self, "_last_tm_colour_key", None) == colour_key:
+            return False
+        self._last_tm_colour_key = colour_key
+        new_colour = (
+            tm_colour(self._tm_value, scheme)
+            if self._tm_value is not None
+            else None
+        )
+        if self.tm_text.color != new_colour:
+            self.tm_text.color = new_colour
+            return True
+        return False
+
+    def update_tm(self, settings: GUISettings) -> bool:
+        """Update the displayed Tm in-place based on the current sequence.
+
+        Returns:
+            True if any displayed Tm value, tooltip, colour, or visibility
+            changed on this row.
+        """
         self.settings = settings
         seq_val = self.seq_field.value
         name_val = self.name_field.value
         show_temp = settings.get("show_primer_temperature", False)
         scheme = settings.get("tm_colour_scheme", "None")
 
-        # Check cache before recomputing
-        cache_key = self._tm_cache_key(
-            seq_val, name_val, show_temp, scheme, settings
-        )
-        if getattr(self, "_last_tm_cache_key", None) == cache_key:
-            tm_val_stored = getattr(self, "_tm_value", None)
-            self.tm_text.color = (
-                tm_colour(tm_val_stored, scheme)
-                if tm_val_stored is not None
-                else None
+        changed = False
+
+        # Check Tm computation cache before recomputing thermodynamics
+        cache_key = self._tm_cache_key(seq_val, show_temp, settings)
+        if getattr(self, "_last_tm_cache_key", None) != cache_key:
+            self._last_tm_cache_key = cache_key
+            self._tm_value, tm_val, tm_tooltip = self._compute_tm_display(
+                seq_val, name_val, show_temp, settings
             )
-            return
+            if self.tm_text.value != tm_val:
+                self.tm_text.value = tm_val
+                changed = True
+            if self.tm_container.tooltip != tm_tooltip:
+                self.tm_container.tooltip = tm_tooltip
+                changed = True
 
-        self._last_tm_cache_key = cache_key
-        self._tm_value, tm_val, tm_tooltip = self._compute_tm_display(
-            seq_val, name_val, show_temp, settings
-        )
-        self.tm_text.value = tm_val
-        self.tm_container.tooltip = tm_tooltip
-
-        self.tm_text.color = (
-            tm_colour(self._tm_value, scheme)
-            if self._tm_value is not None
-            else None
-        )
+        if self._apply_tm_colour(scheme):
+            changed = True
 
         if show_temp != getattr(self, "_last_show_temp", None):
             self._last_show_temp = show_temp
@@ -587,15 +637,7 @@ class PrimerRow(ft.Container):  # type: ignore[misc]
             ]
             if show_temp:
                 row_body.extend([self.tm_divider, self.tm_container])
-            self._row_content = ft.Row(
-                row_body,
-                spacing=0,
-                expand=True,
-                vertical_alignment=ft.CrossAxisAlignment.START,
-            )
-            self._row_gesture_detector.content = self._row_content
-            self.content = ft.Row(
-                [self.drag_handle, self._row_gesture_detector],
-                spacing=0,
-                vertical_alignment=ft.CrossAxisAlignment.START,
-            )
+            self._row_content.controls = row_body
+            changed = True
+
+        return changed

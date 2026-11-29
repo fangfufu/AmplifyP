@@ -111,10 +111,14 @@ class PrimerCoordinator:
             auto_activate_new=auto_activate_new,
         )
 
+        dirty_rows: list[PrimerRow] = []
         for reconciled_p, ui_p in zip(primers, ui_primers, strict=True):
             checkbox = ui_p.get("checkbox")
-            if checkbox:
+            if checkbox and checkbox.value != reconciled_p["active"]:
                 checkbox.value = reconciled_p["active"]
+                container = ui_p.get("container")
+                if isinstance(container, PrimerRow):
+                    dirty_rows.append(container)
 
         enforce_val = getattr(self.owner, "enforce_validation", False)
 
@@ -141,15 +145,19 @@ class PrimerCoordinator:
         if rebuild_if_needed:
             self.owner.update_ui()
         else:
-            # Update error status and duplicate highlights in-place on
-            # existing controls
+            # Update error status, Tm display, and highlights in-place on
+            # only the rows whose visual state changed
             for idx, row in enumerate(self.owner.primers_list.controls):
                 if isinstance(row, PrimerRow) and idx < len(
                     new_validation_errors
                 ):
-                    row.set_error(new_validation_errors[idx])
-                    row.update_tm(self.owner.settings)
-            self.owner._update_row_highlights()
+                    err_changed = row.set_error(new_validation_errors[idx])
+                    tm_changed = row.update_tm(self.owner.settings)
+                    if err_changed or tm_changed:
+                        dirty_rows.append(row)
+            self.owner._update_row_highlights(
+                only_changed=True, extra_dirty_rows=dirty_rows
+            )
             self.owner._update_header_checkbox_state()
             self.owner._update_delete_button_disabled_state()
 

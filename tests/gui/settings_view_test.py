@@ -1176,3 +1176,22 @@ def test_weight_table_cell_text_style_refreshes_on_theme_change() -> None:
     rebuilt_style = view.settings_map["match_weight_0"].text_style
     assert rebuilt_style.color == GUIColours.DIAGRAM_BLACK
     assert rebuilt_style.size == 18
+
+
+def test_gui_settings_noop_write_preserves_caches() -> None:
+    """Writing an identical value preserves cached settings objects."""
+    settings = GUISettings()
+    tm_before = settings.get_tm_settings()
+    repl_before = settings.get_replication_settings()
+    pd_before = settings.get_primer_dimer_settings()
+
+    # No-op writes keep cached objects intact
+    settings["show_primer_temperature"] = False
+    settings["tm_dna_conc"] = settings["tm_dna_conc"]
+    assert settings.get_tm_settings() is tm_before
+    assert settings.get_replication_settings() is repl_before
+    assert settings.get_primer_dimer_settings() is pd_before
+
+    # Real mutations invalidate caches
+    settings["tm_dna_conc"] = "100.0"
+    assert settings.get_tm_settings() is not tm_before
