@@ -585,11 +585,16 @@ The optimal alignment selects `p*` maximising `D(p)`:
 - **Symmetry and Reordering (`generate_primer_dimer`)**:
   - Because both `(s_1, s_2)` and `(s_2, s_1)` scan the exact same
     `max(n_1, n_2)` index sums `c ∈ [min(n_1, n_2) - 1, n_1 + n_2 - 2]` in the
-    same tie-breaking order, `calculate_dimer_stats` is **strictly symmetrical**
+    same tie-breaking order—summing each duplex's base-pair weights in opposite
+    directions—`calculate_dimer_stats` is **strictly symmetrical** in exact
+    arithmetic (and for integer weights such as `DEFAULT_PRIMER_DIMER_WEIGHTS`)
     under any symmetric weight matrix (`W(a, b) = W(b, a)`): both orientations
     yield the same `quality`, the same `overlap`, the same physical alignment
     `(n_1 - 1) + p_1 = (n_2 - 1) + p_2`, and reversed `binding_strength_str`
-    (the identical duplex rotated 180°).
+    (the identical duplex rotated 180°). Under floating-point arithmetic with
+    fractional symmetric weights, however, reversing the argument order sums the
+    same terms in reverse order and may produce slightly different results (and
+    potentially alter near-ties) due to summation rounding.
   - When `reorder = True` (default in `PrimerDimerGenerator` and
     `PrimerDesigner1D`), the shorter primer is placed as `s_1` (`n_1 ≤ n_2`) so
     `p` is always non-negative. When `n_1 == n_2` and `s_1 != s_2`, both
@@ -920,9 +925,12 @@ pairs:
 
    Because `calculate_dimer_stats` scans all `max(len(P_f), len(P_r))`
    `3'`-extendable alignments regardless of primer order, `fwd_rev` and
-   `rev_fwd` are strictly symmetrical (same quality, same overlap, and the same
-   physical duplex rotated 180°) under any symmetric weight matrix, whilst
-   preserving distinct evaluations if custom asymmetric weights are configured.
+   `rev_fwd` are strictly symmetrical in exact arithmetic (and for integer
+   weights such as `DEFAULT_PRIMER_DIMER_WEIGHTS`) under any symmetric weight
+   matrix—yielding the same quality, same overlap, and the same physical duplex
+   rotated 180°—whilst fractional symmetric weights may produce slightly
+   different results due to floating-point summation rounding when primer order
+   is reversed, and custom asymmetric weights preserve distinct evaluations.
 
 3. **Aggregate Metric (`FilterMetric`) and Filtering**:
 
