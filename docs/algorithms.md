@@ -136,8 +136,8 @@ T[N - \min(L, N) : N] \cdot T & \text{if } T \text{ is circular}.
 
 ```math
 T^- = \begin{cases}
-\operatorname{comp}(T) \cdot (-)^L & \text{if } T \text{ is linear}, \\[4pt]
-\operatorname{comp}(T) \cdot \operatorname{comp}(T)[0 : \min(L, N)] & \text{if } T \text{ is circular}.
+\text{comp}(T) \cdot (-)^L & \text{if } T \text{ is linear}, \\[4pt]
+\text{comp}(T) \cdot \text{comp}(T)[0 : \min(L, N)] & \text{if } T \text{ is circular}.
 \end{cases}
 ```
 
@@ -328,8 +328,8 @@ zero to two decimal places before evaluating `q` (replicating Amplify 4's
 integer-percentage arithmetic):
 
 ```math
-P_{\text{amp4}} = \frac{\operatorname{trunc}(100 P)}{100}, \qquad
-Z_{\text{amp4}} = \frac{\operatorname{trunc}(100 Z)}{100}, \qquad
+P_{\text{amp4}} = \frac{\text{trunc}(100 P)}{100}, \qquad
+Z_{\text{amp4}} = \frac{\text{trunc}(100 Z)}{100}, \qquad
 q_{\text{amp4}} = q(P_{\text{amp4}}, Z_{\text{amp4}})
 ```
 
@@ -350,13 +350,13 @@ topology (`N = |T|`):
 1. **Non-Wrapping Product (`i < j`, Linear or Circular Template)**:
 
 ```math
-A = P_f \cdot T[i : j] \cdot \operatorname{revcomp}(P_r), \qquad L_{\text{int}} = j - i
+A = P_f \cdot T[i : j] \cdot \text{revcomp}(P_r), \qquad L_{\text{int}} = j - i
 ```
 
 2. **Origin-Wrapping Product (`i ≥ j`, Circular Template Only)**:
 
 ```math
-A = P_f \cdot T[i : N] \cdot T[0 : j] \cdot \operatorname{revcomp}(P_r), \qquad L_{\text{int}} = N - i + j
+A = P_f \cdot T[i : N] \cdot T[0 : j] \cdot \text{revcomp}(P_r), \qquad L_{\text{int}} = N - i + j
 ```
 
 When `i = j` on a circular template, synthesis traverses the entire
@@ -679,19 +679,23 @@ T_{\max} = \max_{x \in \Omega(P)} T_m(x)
 ```
 
 the extremal canonical sequences over `Ω(P)` satisfy the dynamic-programming
-recurrence over `b ∈ E(s_i)`:
+recurrences over `b ∈ E(s_i)`, initialised with
+`Φ_0^weak(b) = Φ_0^strong(b) = ΔG_init(b)`:
 
 ```math
-\Phi_0(b) = \Delta G_{\text{init}}(b), \qquad
-\Phi_i(b) = \operatorname*{opt}_{a \in E(s_{i-1})} \bigl[\Phi_{i-1}(a) + \Delta G_{\text{nn}}(a, b)\bigr]
+\Phi_i^{\text{weak}}(b) = \max_{a \in E(s_{i-1})} \bigl[\Phi_{i-1}^{\text{weak}}(a) + \Delta G_{\text{nn}}(a, b)\bigr]
 + \mathbb{I}_{i = N - 1}\,\Delta G_{\text{init}}(b)
 ```
 
-Maximising (`opt = max`) selects the weakest-binding sequence `x_weak`;
-minimising (`opt = min`) selects the strongest-binding sequence `x_strong`.
-Evaluating both concrete sequences at concentration `C_T = C_tot / V(P)` yields
-the approximate bounds `T_min = min(T_m(x_weak), T_mean)` and
-`T_max = max(T_m(x_strong), T_mean)`.
+```math
+\Phi_i^{\text{strong}}(b) = \min_{a \in E(s_{i-1})} \bigl[\Phi_{i-1}^{\text{strong}}(a) + \Delta G_{\text{nn}}(a, b)\bigr]
++ \mathbb{I}_{i = N - 1}\,\Delta G_{\text{init}}(b)
+```
+
+Maximising `ΔG°` yields the weakest-binding sequence `x_weak`, whilst minimising
+`ΔG°` yields the strongest-binding sequence `x_strong`. Evaluating both concrete
+sequences at concentration `C_T = C_tot / V(P)` yields the approximate bounds
+`T_min = min(T_m(x_weak), T_mean)` and `T_max = max(T_m(x_strong), T_mean)`.
 
 ### 6.2 Legacy Lander / Amplify 4 Model
 
