@@ -122,6 +122,7 @@ amplifyp [OPTIONS]
 | `--window-height <PIXELS>` |       | Set initial application window height in pixels.                                   |
 | `--web`                    |       | Launch application in web browser mode rather than desktop window mode.            |
 | `--port <NUMBER>`          |       | Port number for web browser mode (default: `34521`).                               |
+| `--version`                | `-V`  | Display the AmplifyP version and git SHA, and exit.                                |
 | `--help`                   | `-h`  | Display command help message and exit.                                             |
 
 ### Usage Examples

@@ -478,7 +478,8 @@ except InvalidDNASequenceError as e:
 ## 9. Reaction I/O, Validation, and Project State (`amplifyp.io`)
 
 `amplifyp.io` provides Flet-free primer list parsing/serialisation, validation,
-`ReactionInput` builders (`to_pcr()` and `to_dimer_generator()`), and YAML
+`ReactionInput` builders (`to_pcr()` and `to_dimer_generator()`) and primer list
+mutation helpers (`add_primer()` and `activate_only_primers()`), and YAML
 project state persistence (`ProjectState`, `serialise_state`,
 `parse_state_yaml`, and `load_state_yaml`), while `amplifyp.settings`
 dataclasses support `to_dict()` and `from_dict()` for dictionary-based
@@ -515,4 +516,42 @@ fwd_bindings, rev_bindings = pcr.collect_primer_bindings(pcr.amplicons)
 
 # Serialise project state to readable YAML
 yaml_text = serialise_state(ProjectState(input=reaction).to_dict())
+```
+
+The `ReactionInput` primer list is stored as a list of
+`{"name", "seq", "active"}` dictionaries. Change the list only through the methods below. `add_primer()` replaces the `primers` list object for each non-empty sequence, so read `reaction.primers` again after the call:
+
+- `add_primer(name, seq, *, active=True) -> tuple[bool, str]` adds or activates
+  a primer entry. Empty placeholder rows (entries with neither a name nor a
+  sequence) are dropped first. If an entry with the same cleaned sequence
+  (case-insensitive) already exists, it is activated (when `active` is true) and
+  `(False, existing_name)` is returned. Otherwise a new entry is appended under
+  a name deduplicated with ` (2)`, ` (3)`, ... suffixes on `name` (falling back
+  to the cleaned sequence when `name` is blank), and `(True, final_name)` is
+  returned. An empty sequence leaves the list unchanged and returns
+  `(False, "")`.
+- `activate_only_primers(candidates)`, where `candidates` is a sequence of
+  `(name, seq)` pairs, deactivates all entries, then activates entries matching
+  the candidate sequences (case-insensitive, updating their names) or appends
+  unmatched candidate sequences as new active entries.
+
+```python
+from amplifyp.io import ReactionInput
+
+reaction = ReactionInput(template="ACGTACGT", template_circular=False)
+
+# Append a new primer entry
+added, final_name = reaction.add_primer(
+    "1D Primer (20 nt)", "ACGTACGTACGTACGTACGTAC"
+)
+print(added, final_name)  # (True, "1D Primer (20 nt)")
+
+# A repeat sequence activates the existing entry and returns its name
+added, final_name = reaction.add_primer(
+    "2D Fwd (20 nt)", "acgtacgtacgtacgtacgtac"
+)
+print(added, final_name)  # (False, "1D Primer (20 nt)")
+
+# Keep only the specified primers active
+reaction.activate_only_primers([("Fwd", "ACGTACGTACGTACGTACGTAC")])
 ```
