@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.34.0](https://github.com/fangfufu/AmplifyP/compare/v1.33.0...v1.34.0) (2026-11-29)
+
+
+### Features
+
+* **designer:** size 1D form pane to 2/5 height ([bae844e](https://github.com/fangfufu/AmplifyP/commit/bae844e73c29c227b3c9f8573f526694f28034ee))
+* **designer:** size 1D form pane to 2/5 height ([305de04](https://github.com/fangfufu/AmplifyP/commit/305de04fb4d75505826e747121b513eda4ad080a))
+
 ## [1.33.0](https://github.com/fangfufu/AmplifyP/compare/v1.32.1...v1.33.0) (2026-11-29)
 
 
