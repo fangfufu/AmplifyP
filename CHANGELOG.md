@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.32.1](https://github.com/fangfufu/AmplifyP/compare/v1.32.0...v1.32.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **dimer:** evaluate all 3'-extendable sites ([ec13804](https://github.com/fangfufu/AmplifyP/commit/ec13804d5486615a0b2775d9c16bfe03b7ea60a4))
+* **gui:** replace deprecated border_color usage ([c8c7125](https://github.com/fangfufu/AmplifyP/commit/c8c71256a08cd110b7937f858ff1ef3322eaa507))
+
 ## [1.32.0](https://github.com/fangfufu/AmplifyP/compare/v1.31.2...v1.32.0) (2026-11-28)
 
 
