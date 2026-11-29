@@ -26,7 +26,8 @@ The project directory is structured as follows:
 ```
 AmplifyP/
 ├── docs/                       # Markdown user and API documentation
-│   ├── algorithms.md           # Mathematical models and core algorithm specifications
+│   ├── algorithms.md           # Abstract mathematical models and core algorithms
+│   ├── algorithms_implementation.md # Core library implementation and optimisations
 │   ├── api_guide.md            # Python library programmatic usage guide
 │   ├── gui/
 │   │   ├── images/             # Visual assets (screenshots)

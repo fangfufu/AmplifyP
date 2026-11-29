@@ -17,11 +17,15 @@ This is the documentation directory for **AmplifyP**.
    - [About View](gui/about_view.md)
 3. [AmplifyP Python API Guide](api_guide.md) — For developers and
    bioinformaticians using AmplifyP programmatically as a library.
-4. [Core Algorithms Guide](algorithms.md) — Mathematical models, scoring
-   matrices, melting temperature thermodynamics, and algorithmic optimisations.
-5. [Windows Development Environment Setup Guide](windows_setup.md) — For setting
+4. [Core Algorithms Guide](algorithms.md) — Abstract mathematical models,
+   scoring matrices, melting temperature thermodynamics, and primer design
+   formulations.
+5. [Algorithms Implementation Guide](algorithms_implementation.md) — Python
+   module architecture, data structures, lookup-table optimisations, cooperative
+   async execution, and complexity analysis.
+6. [Windows Development Environment Setup Guide](windows_setup.md) — For setting
    up the development, testing, and packaging environment on Windows.
-6. [Benchmark Suite](benchmark.md) — Automated performance benchmarks and
+7. [Benchmark Suite](benchmark.md) — Automated performance benchmarks and
    profiling guide for core algorithms, YAML IO, and GUI views.
-7. [Developers' and Contributors' Guide](../src/README.md) — Core developer
+8. [Developers' and Contributors' Guide](../src/README.md) — Core developer
    documentation covering repository setup, architecture, and testing.
