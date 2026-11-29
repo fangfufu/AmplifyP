@@ -8,7 +8,9 @@ to run Polymerase Chain Reaction (PCR) simulations, analyse potential primer
 dimer risks, design primers via terminal truncation, and compute thermodynamic
 melting properties of DNA. Core library modules do not import or require the
 Flet GUI. For the underlying mathematical formulations, weight matrices, and
-biophysical assumptions, see the [Core Algorithms Guide](algorithms.md).
+biophysical assumptions, see the [Core Algorithms Guide](algorithms.md); for
+internal data structures, caching, and optimisation details, see the
+[Algorithms Implementation Guide](algorithms_implementation.md).
 
 ## Installation
 
