@@ -117,7 +117,9 @@ class BaseDesignerForm(ft.Column):  # type: ignore[misc]
             hint_text="Unconstrained if empty",
             value="",
             expand=True,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             on_submit=self._on_submit_event,
             on_change=self._clear_field_error,
         )
@@ -125,7 +127,9 @@ class BaseDesignerForm(ft.Column):  # type: ignore[misc]
             hint_text="Unconstrained if empty",
             value="",
             expand=True,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             on_submit=self._on_submit_event,
             on_change=self._clear_field_error,
         )
@@ -349,12 +353,15 @@ class BaseDesignerForm(ft.Column):  # type: ignore[misc]
 
     def update_colours(self, *extra_fields: ft.TextField) -> None:
         """Refresh form borders, field labels, and error colour from theme."""
+        input_border = ft.OutlineInputBorder(
+            side=ft.BorderSide(color=GUIColours.OUTLINE)
+        )
         for field in (
             self.max_quality_input,
             self.max_overlap_input,
             *extra_fields,
         ):
-            field.border_color = GUIColours.OUTLINE
+            field.border = input_border
         self.filter_dna_checkbox.border = ft.Border.all(1, GUIColours.OUTLINE)
         self.error_text.color = GUIColours.ERROR_RED
 

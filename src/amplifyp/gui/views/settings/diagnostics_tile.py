@@ -61,7 +61,9 @@ class DiagnosticsTile(ft.ExpansionTile):  # type: ignore[misc]
             value=settings.get("log_level_amplifyp", "INFO"),
             expand=True,
             on_select=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         self.log_level_flet = ft.Dropdown(
@@ -74,7 +76,9 @@ class DiagnosticsTile(ft.ExpansionTile):  # type: ignore[misc]
             value=settings.get("log_level_flet", "INFO"),
             expand=True,
             on_select=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         self.log_file_enabled = BorderedCheckbox(
@@ -105,7 +109,9 @@ class DiagnosticsTile(ft.ExpansionTile):  # type: ignore[misc]
             value=current_max_mb,
             expand=True,
             disabled=True,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             on_select=self.on_change_handler,
         )
 
@@ -114,7 +120,9 @@ class DiagnosticsTile(ft.ExpansionTile):  # type: ignore[misc]
             label="Log File Path",
             expand=True,
             on_select=self._on_log_file_path_change,  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self._update_log_file_path_options(current_path)
 

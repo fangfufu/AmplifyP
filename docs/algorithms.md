@@ -532,12 +532,26 @@ polymerase.
 Accordingly, AmplifyP (following Amplify 4) evaluates only **`3'`-anchored
 antiparallel alignments**.
 
-### 5.2 `3'`-Anchored Sliding Alignment (`calculate_dimer_stats`)
+### 5.2 `3'`-Extendable Sliding Alignment (`calculate_dimer_stats`)
 
 Given uppercase primer sequences `s_1` of length `n_1` and `s_2` of length
-`n_2`, AmplifyP slides the `3'` terminus of `s_1` (`s_1[n_1 - 1]`, oriented
-`3' → 5'`) across every starting index `p ∈ {0, 1, ..., n_2 - 1}` of `s_2`
-(oriented `5' → 3'`):
+`n_2`, AmplifyP evaluates every antiparallel alignment where **at least one
+primer's `3'` terminus is base-paired against the partner strand**:
+
+- All `min(n_1, n_2)` mutual `3'`-to-`3'` overlaps (where both `3'` ends lie
+  within the overlap), and
+- All `|n_1 - n_2|` internal alignments where the entire shorter primer anneals
+  against the longer primer (the shorter primer's `3'` end is paired and
+  extendable, whilst the longer primer's `3'` end overhangs unpaired).
+
+Pure `5'`-to-`5'` overlaps (where neither `3'` end is paired) are excluded.
+Parameterised by the 0-based position `p` of `s_1`'s `3'` terminus
+(`s_1[n_1 - 1]`, oriented `3' → 5'`) relative to `s_2`'s `5'` terminus
+(`s_2[0]`, oriented `5' → 3'`), the evaluated positions are
+`p ∈ {min(0, n_2 - n_1), ..., n_2 - 1}` when `n_2 > 0` (totalling
+`max(n_1, n_2)` positions; negative `p` values occur when `n_1 > n_2` and
+`s_1`'s `3'` end overhangs left of `s_2`'s `5'` end whilst `s_2`'s `3'` end is
+paired internally inside `s_1`):
 
 ```text
 s2 (5'->3'):   5'- G T G G G T A T C A C A A A T T T G G G -3'   (n2 = 20)
@@ -545,36 +559,50 @@ s2 (5'->3'):   5'- G T G G G T A T C A C A A A T T T G G G -3'   (n2 = 20)
 s1 (3'->5'):           3'- G G G T T T A A A C A C T A T G G G T G -5'
 ```
 
-At alignment start position `p` on `s_2`, the antiparallel overlap length is:
+At alignment position `p`, let `r_1 = max(0, -p)` and `r_2 = max(0, p)`. The
+antiparallel overlap length is:
 
 ```math
-\omega(p) = \min(n_1,\, n_2 - p)
+\omega(p) = \min(n_1 - r_1,\, n_2 - r_2)
 ```
 
 and the dimer quality score `D(p)` sums pairwise interaction weights `W` across
 the `ω(p)` overlapping base pairs:
 
 ```math
-D(p) = \sum_{u=0}^{\omega(p) - 1} W\bigl(s_1[n_1 - 1 - u],\, s_2[p + u]\bigr)
+D(p) = \sum_{u=0}^{\omega(p) - 1} W\bigl(s_1[n_1 - 1 - r_1 - u],\, s_2[r_2 + u]\bigr)
 ```
 
 The optimal alignment selects `p*` maximising `D(p)`:
 
 - **Tie-Breaking towards `3'`–`3'` Overlap**: The scan updates `best_pos = p`
-  whenever `D(p) ≥ best_quality`. Because `p` increases from `0` (`5'` end of
-  `s_2`) to `n_2 - 1` (`3'` end of `s_2`), ties favour larger `p`—the shorter,
-  more `3'`-proximal overlap where **both** primers' `3'` ends lie near the
-  duplex boundary and can prime bilateral extension.
-- **Reordering and Symmetry (`generate_primer_dimer`)**:
+  whenever `D(p) ≥ best_quality`. Because `p` increases monotonically from
+  `min(0, n_2 - n_1)` to `n_2 - 1` (corresponding to increasing constant index
+  sum `c = i + j = (n_1 - 1) + p` from `min(n_1, n_2) - 1` to `n_1 + n_2 - 2`),
+  ties favour larger `c`—the shorter, more `3'`-proximal overlap where **both**
+  primers' `3'` ends lie near the duplex boundary and can prime bilateral
+  extension.
+- **Symmetry and Reordering (`generate_primer_dimer`)**:
+  - Because both `(s_1, s_2)` and `(s_2, s_1)` scan the exact same
+    `max(n_1, n_2)` index sums `c ∈ [min(n_1, n_2) - 1, n_1 + n_2 - 2]` in the
+    same tie-breaking order—summing each duplex's base-pair weights in opposite
+    directions—`calculate_dimer_stats` is **strictly symmetrical** in exact
+    arithmetic (and for integer weights such as `DEFAULT_PRIMER_DIMER_WEIGHTS`)
+    under any symmetric weight matrix (`W(a, b) = W(b, a)`): both orientations
+    yield the same `quality`, the same `overlap`, the same physical alignment
+    `(n_1 - 1) + p_1 = (n_2 - 1) + p_2`, and reversed `binding_strength_str`
+    (the identical duplex rotated 180°). Under floating-point arithmetic with
+    fractional symmetric weights, however, reversing the argument order sums the
+    same terms in reverse order and may produce slightly different results (and
+    potentially alter near-ties) due to summation rounding.
   - When `reorder = True` (default in `PrimerDimerGenerator` and
     `PrimerDesigner1D`), the shorter primer is placed as `s_1` (`n_1 ≤ n_2`) so
-    every position of `s_2` is tested against `s_1`'s `3'` end. When
-    `n_1 == n_2` and `s_1 != s_2`, **both** `(s_1, s_2)` and `(s_2, s_1)` are
-    evaluated and the strictly higher-scoring orientation is retained, making
-    `generate_primer_dimer(p1, p2)` symmetric in primer argument order.
-  - When `reorder = False` (used in `PrimerDesigner2D`), `p1`'s `3'` end is
-    strictly aligned against `p2`, distinguishing `Fwd 3' → Rev` extension from
-    `Rev 3' → Fwd` extension.
+    `p` is always non-negative. When `n_1 == n_2` and `s_1 != s_2`, both
+    `(s_1, s_2)` and `(s_2, s_1)` are evaluated and the strictly higher-scoring
+    orientation is retained (relevant for custom asymmetric weight matrices).
+  - When `reorder = False` (used in `PrimerDesigner2D`), `p1` is retained as
+    `primer_1` and `p2` as `primer_2` without swapping, whilst still evaluating
+    all `max(n_1, n_2)` `3'`-extendable alignments symmetrically.
 
 ### 5.3 Pairwise Primer Dimer Weight Matrix (`DEFAULT_PRIMER_DIMER_WEIGHTS`)
 
@@ -887,19 +915,22 @@ pairs:
    (`amplicon_count > max_amplicon_count`) is immediately discarded without
    computing its four dimer alignments.
 
-2. **Four Directional Dimer Alignments (`PrimerDimers2D`)**: Each surviving pair
-   evaluates four ordered calls to `generate_primer_dimer(..., reorder=False)`:
+2. **Four Dimer Alignments (`PrimerDimers2D`)**: Each surviving pair evaluates
+   four ordered calls to `generate_primer_dimer(..., reorder=False)`:
 
-   - `fwd_fwd`: `P_f` `3'` end aligned against `P_f` (forward self-dimer),
-   - `rev_rev`: `P_r` `3'` end aligned against `P_r` (reverse self-dimer),
-   - `fwd_rev`: `P_f` `3'` end aligned against `P_r` (forward-primed
-     cross-dimer),
-   - `rev_fwd`: `P_r` `3'` end aligned against `P_f` (reverse-primed
-     cross-dimer).
+   - `fwd_fwd`: forward self-dimer (`P_f` vs `P_f`),
+   - `rev_rev`: reverse self-dimer (`P_r` vs `P_r`),
+   - `fwd_rev`: cross-dimer with `P_f` as `primer_1` and `P_r` as `primer_2`,
+   - `rev_fwd`: cross-dimer with `P_r` as `primer_1` and `P_f` as `primer_2`.
 
-   Setting `reorder = False` is essential here because `fwd_rev` and `rev_fwd`
-   test distinct `3'` termini (`P_f` vs `P_r`) and generally yield different
-   scores even when `len(P_f) != len(P_r)`.
+   Because `calculate_dimer_stats` scans all `max(len(P_f), len(P_r))`
+   `3'`-extendable alignments regardless of primer order, `fwd_rev` and
+   `rev_fwd` are strictly symmetrical in exact arithmetic (and for integer
+   weights such as `DEFAULT_PRIMER_DIMER_WEIGHTS`) under any symmetric weight
+   matrix—yielding the same quality, same overlap, and the same physical duplex
+   rotated 180°—whilst fractional symmetric weights may produce slightly
+   different results due to floating-point summation rounding when primer order
+   is reversed, and custom asymmetric weights preserve distinct evaluations.
 
 3. **Aggregate Metric (`FilterMetric`) and Filtering**:
 

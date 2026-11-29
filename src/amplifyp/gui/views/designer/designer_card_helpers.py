@@ -182,7 +182,9 @@ def build_primer_summary_row(
         expand=True,
         dense=True,
         text_style=ft.TextStyle(font_family=font_family),
-        border_color=GUIColours.OUTLINE,
+        border=ft.OutlineInputBorder(
+            side=ft.BorderSide(color=GUIColours.OUTLINE)
+        ),
         content_padding=ft.Padding(8, 4, 8, 4),
     )
 

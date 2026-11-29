@@ -1675,7 +1675,9 @@ def test_designer_2d_view_update_ui_refreshes_theme_and_cards() -> None:
         assert view.top_left_container.border == ft.Border.all(
             1, GUIColours.OUTLINE_VARIANT
         )
-        assert view.form.fwd_dna_input.border_color == GUIColours.OUTLINE
+        assert view.form.fwd_dna_input.border == ft.OutlineInputBorder(
+            side=ft.BorderSide(color=GUIColours.OUTLINE)
+        )
         assert view.form.filter_dna_checkbox.border == ft.Border.all(
             1, GUIColours.OUTLINE
         )
@@ -1721,7 +1723,9 @@ def test_designer_2d_view_update_ui_refreshes_theme_and_cards() -> None:
         assert new_tm_text != old_tm_text
         seq_field = updated_fwd_summary.controls[1].controls[0]
         assert isinstance(seq_field, ft.TextField)
-        assert seq_field.border_color == GUIColours.OUTLINE
+        assert seq_field.border == ft.OutlineInputBorder(
+            side=ft.BorderSide(color=GUIColours.OUTLINE)
+        )
         assert seq_field.text_style is not None
         assert seq_field.text_style.font_family == "Consolas"
 

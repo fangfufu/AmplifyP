@@ -59,10 +59,10 @@ class PrimerDimers2D:
     Attributes:
         fwd_fwd (PrimerDimer): Forward self-dimer.
         rev_rev (PrimerDimer): Reverse self-dimer.
-        fwd_rev (PrimerDimer): Cross-dimer with forward 3' end aligned against
-            reverse primer.
-        rev_fwd (PrimerDimer): Cross-dimer with reverse 3' end aligned against
-            forward primer.
+        fwd_rev (PrimerDimer): Cross-dimer with forward primer as ``primer_1``
+            and reverse primer as ``primer_2``.
+        rev_fwd (PrimerDimer): Cross-dimer with reverse primer as ``primer_1``
+            and forward primer as ``primer_2``.
     """
 
     fwd_fwd: PrimerDimer

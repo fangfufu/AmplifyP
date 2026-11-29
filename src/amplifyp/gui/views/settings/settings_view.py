@@ -329,6 +329,9 @@ class SettingsView(ft.ListView):  # type: ignore[misc]
             size=self.settings.get("font_size_default", 14),
         )
 
+        input_border = ft.OutlineInputBorder(
+            side=ft.BorderSide(color=GUIColours.OUTLINE)
+        )
         for k, v in self.settings.items():
             if k in self.settings_map:
                 ctrl = self.settings_map[k]
@@ -339,12 +342,12 @@ class SettingsView(ft.ListView):  # type: ignore[misc]
                 else:
                     ctrl.value = str(v)
                     if isinstance(ctrl, ft.Dropdown):
-                        ctrl.border_color = GUIColours.OUTLINE
+                        ctrl.border = input_border
                     elif isinstance(ctrl, ft.TextField):
                         if isinstance(ctrl.border, ft.NoInputBorder):
                             ctrl.text_style = cell_text_style
                         else:
-                            ctrl.border_color = GUIColours.OUTLINE
+                            ctrl.border = input_border
         for tile_ctrl in self.controls:
             if isinstance(tile_ctrl, ft.Divider):
                 tile_ctrl.color = GUIColours.OUTLINE

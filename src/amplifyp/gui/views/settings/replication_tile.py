@@ -63,14 +63,18 @@ class ReplicationTile(ft.ExpansionTile):  # type: ignore[misc]
             value="0.8",
             expand=True,
             on_change=on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_stability_cutoff = ft.TextField(
             label="Stability Cutoff",
             value="0.4",
             expand=True,
             on_change=on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         self.set_amp4_compat = BorderedCheckbox(
@@ -97,7 +101,9 @@ class ReplicationTile(ft.ExpansionTile):  # type: ignore[misc]
             expand=True,
             on_select=on_change_handler,
             text_size=font_size_default,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_relative_q_score = BorderedCheckbox(
             label="Relative Q score",
@@ -118,7 +124,9 @@ class ReplicationTile(ft.ExpansionTile):  # type: ignore[misc]
             expand=True,
             on_select=on_change_handler,
             text_size=font_size_default,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_pcr_divider_behaviour = ft.Dropdown(
             label="Horizontal divider behaviour",
@@ -152,7 +160,9 @@ class ReplicationTile(ft.ExpansionTile):  # type: ignore[misc]
             expand=True,
             on_select=on_change_handler,
             text_size=font_size_default,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         settings_map["primability_cutoff"] = self.set_primability_cutoff
