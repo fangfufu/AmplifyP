@@ -90,10 +90,17 @@ length is evaluated.
     (`Quality: {score}`, rounded to the nearest integer), **Overlap**
     (`Overlap: {length} bp`), and optionally **Binding Sites**
     (`Sites: {count}`) when "Check against template" is enabled.
-  - **PCR Button**: A dedicated button on each card to run the PCR simulation
-    using the template DNA sequence and this candidate primer directly (added to
-    the PCR view as *"1D Primer ({length} nt)"*). If no template sequence is
-    present, a *"Template Required"* dialogue is shown instead.
+  - **Copy Button**: An icon button beside the sequence field (tooltip
+    `Copy 1D Primer ({length} nt) sequence`) that copies the candidate primer
+    sequence to the clipboard.
+  - **Send to Input Button**: An icon button beside the sequence field (tooltip
+    `Send 1D Primer ({length} nt) to Input primer list`) that adds the candidate
+    primer to the Input view's primer list as *"1D Primer ({length} nt)"*
+    (renamed with ` (2)`-style suffixes if that name is already taken) and
+    activates it. A notification confirms the addition, or reports that an entry
+    with the same sequence is already in the Input primer list. To run PCR with
+    a candidate primer, use the **Run PCR** button on its self-dimer card in the
+    bottom-right panel.
 - **Interactive Selection**: Clicking anywhere on a primer item card selects
   that primer step and opens or brings to top its detailed self-dimer card in
   the right-hand panel.

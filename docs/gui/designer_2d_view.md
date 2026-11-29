@@ -174,10 +174,17 @@ list:
   - **Run PCR Button**: Directly simulates PCR with the candidate forward and
     reverse primer pair against the template in the PCR view.
   - **Primer Details Container**: Displays read-only sequence fields for both
-    primers alongside individual copy buttons and thermodynamic/composition
-    badges:
+    primers alongside individual copy and send-to-input buttons and
+    thermodynamic/composition badges:
     - **Forward Primer & Reverse Primer Sequence Fields**: Read-only text
-      fields, each with a copy button (tooltip *"Copy {label} sequence"*).
+      fields, each with a copy button (tooltip *"Copy {label} sequence"*) and a
+      send-to-input icon button (tooltip *"Send {label} to Input primer list"*),
+      where `{label}` is `2D Fwd ({length} nt)` or `2D Rev ({length} nt)`.
+      Clicking the send-to-input button adds the primer to the Input view's
+      primer list under that name (renamed with ` (2)`-style suffixes if the
+      name is already taken) and activates it; a notification confirms the
+      addition, or reports that an entry with the same sequence is already in
+      the Input primer list.
     - **Melting Temperature ($T_m$)**: `Tm: {value:.1f}°C` (displaying the
       maximum variant $T_m$ and min–max range for degenerate IUPAC primers)
       calculated using configured thermodynamic settings (shown as `Tm: N/A`
