@@ -140,6 +140,9 @@ class NavigationManager:
             ctrl.page.on_resize = ctrl.pcr_view._handle_resize  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
             if ctrl.pcr_view.diagram_container.visible:
                 ctrl.pcr_view.diagram_panel._apply_container_height()
+        elif view == ctrl.designer_view:
+            ctrl.page.on_resize = ctrl.designer_view._handle_resize
+            ctrl.designer_view._apply_top_left_height()
         else:
             ctrl.page.on_resize = None
 

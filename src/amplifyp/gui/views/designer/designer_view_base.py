@@ -63,6 +63,7 @@ class BaseDesignerView(ft.Row):  # type: ignore[misc]
         self._background_tasks: set[asyncio.Task[Any]] = set()
         self._analysis_running: bool = False
         self._cancel_event: threading.Event | None = None
+        self._top_left_height_manual: bool = False
 
         # Left panel horizontal and vertical divider resizers
         self.main_h_divider = ft.GestureDetector(
@@ -169,6 +170,7 @@ class BaseDesignerView(ft.Row):  # type: ignore[misc]
             self.top_left_container.height = float(page_h) * 0.5
         current_h = float(self.top_left_container.height or 240.0)
         self.top_left_container.height = max(110.0, current_h + delta_y)
+        self._top_left_height_manual = True
         try:
             if self.app_page:
                 self.update()

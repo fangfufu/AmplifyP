@@ -96,10 +96,10 @@ class PrimerDesignerView(BaseDesignerView):
             on_clear_all_callback=self._clear_all,
         )
 
-        # Top-left container for form
+        # Top-left container for form (2/5 of viewport height, default 720px)
         self.top_left_container = ft.Container(
             content=self.form,
-            height=240,
+            height=self._get_default_top_left_height(),
             padding=10,
             border=ft.Border.all(1, GUIColours.OUTLINE_VARIANT),
             border_radius=5,
@@ -225,6 +225,31 @@ class PrimerDesignerView(BaseDesignerView):
             self.main_h_divider,
             self.right_container,
         ]
+
+    def _get_default_top_left_height(self) -> float:
+        """Return 2/5 of the current page height, falling back to 720px."""
+        raw_page_h = getattr(self.app_page, "height", None)
+        page_h = (
+            float(raw_page_h)
+            if isinstance(raw_page_h, (int, float)) and raw_page_h > 0
+            else 720.0
+        )
+        return page_h * 2.0 / 5.0
+
+    def _apply_top_left_height(self) -> None:
+        """Update top-left form height from viewport unless manually resized."""
+        if self._top_left_height_manual:
+            return
+        self.top_left_container.height = self._get_default_top_left_height()
+
+    def _handle_resize(self, _e: ft.ControlEvent | None = None) -> None:
+        """Handle window resize by recalculating the form container height."""
+        self._apply_top_left_height()
+        try:
+            if self.app_page:
+                self.update()
+        except RuntimeError:
+            pass
 
     # --- Property accessors for backward compatibility and test access ---
     @property
