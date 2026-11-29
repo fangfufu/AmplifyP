@@ -198,7 +198,7 @@ list:
       when it cannot be calculated). Shown only when the **Show melting
       temperature (Tm) on cards** setting is enabled (default on).
     - **% AT Content**: `% AT: {percentage:.1f}%`. Shown only when the **Show %
-      AT on cards** setting is enabled (default off).
+      AT on cards** setting is enabled (default on).
   - **Dimer Alignment Subcontainers**: Rendered in distinct bordered boxes for
     each evaluated dimer alignment:
     1. **Forward Self-Dimer (Fwd-Fwd)**
