@@ -64,7 +64,7 @@ def test_primer_designer_view_initialisation() -> None:
     assert view.main_h_divider is not None
     assert view.left_v_divider is not None
     assert view.right_v_divider is not None
-    assert view.top_left_container.height == 240
+    assert view.top_left_container.height == 288.0
     assert view.top_right_chart_container.height == 240
     assert view.left_container.expand is True
     assert view.right_container.expand is True
@@ -382,6 +382,31 @@ def test_primer_designer_view_resizing_panels() -> None:
     h_after = bar_container_after.height
 
     assert h_after > h_before
+
+
+def test_primer_designer_view_resize_and_manual_height_persistence() -> None:
+    """Test form height recalculates on resize unless manually dragged."""
+    mock_page = MagicMock(spec=ft.Page)
+    mock_page.height = None
+    view = PrimerDesignerView(mock_page, GUIInput(), GUISettings())
+
+    # Initial fallback when page.height is unavailable
+    assert view.top_left_container.height == 288.0
+
+    # Window height becomes available / resizes -> recalculated to 2/5
+    mock_page.height = 1000.0
+    view._handle_resize(MagicMock())
+    assert view.top_left_container.height == 400.0
+
+    # Manual drag persists across subsequent window resizes
+    drag_v_left = MagicMock(spec=ft.DragUpdateEvent)
+    drag_v_left.local_delta = MagicMock(x=0.0, y=50.0)
+    view._on_v_pan_update(drag_v_left)
+    assert view.top_left_container.height == 450.0
+
+    mock_page.height = 800.0
+    view._handle_resize(MagicMock())
+    assert view.top_left_container.height == 450.0
 
 
 def test_primer_designer_view_save_and_load_parameters() -> None:

@@ -90,6 +90,8 @@ def test_navigation_manager_flow() -> None:
     )
     nav_manager.switch_view(MagicMock(), mock_ctrl.designer_view)
     assert mock_ctrl.designer_view_dirty is False
+    assert mock_ctrl.page.on_resize == mock_ctrl.designer_view._handle_resize
+    mock_ctrl.designer_view._apply_top_left_height.assert_called_once()
     assert call_order == ["page_update", "designer_update_ui"]
 
     # Switch to dirty designer_2d_view
