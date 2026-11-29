@@ -70,7 +70,11 @@ class PrimerDimer:
         primer_2 (Primer): The second primer.
         quality (float): The calculated dimer quality score.
         overlap (int): The length of the overlap region.
-        p1_pos (int): The starting position of the alignment on p2 (0-indexed).
+        p1_pos (int): Starting position of ``primer_1``'s 3' end relative to
+            ``primer_2``'s 5' end (0-indexed). Negative values indicate that
+            ``primer_1``'s 3' end overhangs to the left of ``primer_2``'s 5'
+            end while ``primer_2``'s 3' end is annealed internally inside
+            ``primer_1``.
         settings (PrimerDimerSettings): Settings used for calculating primer
             dimer scores.
     """
@@ -92,15 +96,16 @@ class PrimerDimer:
         n1 = len(self.primer_1)
         weights = self.settings.weights
         threshold = self.settings.symbol_threshold
+        p1_last = n1 - 1 - max(0, -self.p1_pos)
+        p2_start = max(0, self.p1_pos)
 
         bonds: list[str] = []
         if seq1.isascii() and seq2.isascii():
             lut = weights.ascii_lut
             b1 = seq1.encode("ascii")
             b2 = seq2.encode("ascii")
-            p1_pos = self.p1_pos
             for offset in range(self.overlap):
-                score = lut[b1[n1 - 1 - offset]][b2[p1_pos + offset]]
+                score = lut[b1[p1_last - offset]][b2[p2_start + offset]]
                 if score < 0:
                     symbol = " "
                 elif score < threshold:
@@ -111,8 +116,8 @@ class PrimerDimer:
             return "".join(bonds)
 
         for offset in range(self.overlap):
-            c1 = seq1[n1 - 1 - offset]
-            c2 = seq2[self.p1_pos + offset]
+            c1 = seq1[p1_last - offset]
+            c2 = seq2[p2_start + offset]
             try:
                 score = weights[c1, c2]
             except KeyError:
@@ -157,12 +162,18 @@ class PrimerDimer:
         sep = separator
         seq1 = self.primer_1.seq
         seq2 = self.primer_2.seq
+        top_indent = max(0, -self.p1_pos)
+        bottom_indent = max(0, self.p1_pos)
 
-        top_name_line = self.primer_2.name if include_names else ""
-        top_seq_line = f"5'{sep}{seq2}{sep}3'"
-        bonds_line = f"{' ' * (3 + self.p1_pos)}{self.binding_strength_str}"
-        bottom_seq_line = f"{' ' * self.p1_pos}3'{sep}{seq1[::-1]}{sep}5'"
-        p1_pad = max(0, self.p1_pos + len(seq1) + 5 - len(self.primer_1.name))
+        top_name_line = (
+            f"{' ' * top_indent}{self.primer_2.name}" if include_names else ""
+        )
+        top_seq_line = f"{' ' * top_indent}5'{sep}{seq2}{sep}3'"
+        bonds_line = (
+            f"{' ' * (3 + abs(self.p1_pos))}{self.binding_strength_str}"
+        )
+        bottom_seq_line = f"{' ' * bottom_indent}3'{sep}{seq1[::-1]}{sep}5'"
+        p1_pad = max(0, bottom_indent + len(seq1) + 5 - len(self.primer_1.name))
         bottom_name_line = (
             f"{' ' * p1_pad}{self.primer_1.name}" if include_names else ""
         )
@@ -226,15 +237,18 @@ class PrimerDimerGenerator:
     ) -> PrimerDimer:
         """Calculate the dimer potential (quality) between two primers.
 
-        The algorithm mimics the Amplify4 implementation. It aligns the 3' end
-        of p1 with positions on p2 and scores the antiparallel overlap.
+        The algorithm mimics the Amplify4 implementation. It evaluates all
+        3'-extendable antiparallel overlaps between ``p1`` and ``p2`` (both
+        mutual 3'-to-3' overlaps and internal alignments of the shorter primer
+        inside the longer primer).
 
         Args:
             p1 (Primer): The first primer.
             p2 (Primer): The second primer.
             reorder (bool, optional): If True, reorders primers so the shorter
-                primer is primer_1 and evaluates symmetric binding. Defaults
-                to True.
+                primer is ``primer_1`` (non-negative ``p1_pos``) and evaluates
+                reverse orientation for equal-length distinct primers.
+                Defaults to True.
 
         Returns:
             PrimerDimer: The best dimer alignment found.
@@ -312,27 +326,44 @@ def calculate_dimer_stats(
     n2: int,
     settings: PrimerDimerSettings = GLOBAL_PRIMER_DIMER_SETTINGS,
 ) -> tuple[float, int, int]:
-    """Calculate the best dimer alignment quality, position, and overlap length.
+    """Calculate the best 3'-extendable dimer alignment statistics.
+
+    Evaluates all antiparallel alignments where at least one primer's 3' end
+    is base-paired against the partner primer: both mutual 3'-to-3' overlaps
+    and internal alignments of the shorter primer inside the longer primer.
+    When ``n1 > n2 > 0``, ``left_end`` starts at ``n2 - n1 < 0``, representing
+    alignments where ``s1``'s 3' end overhangs to the left of ``s2``'s 5' end
+    while ``s2``'s 3' end is annealed internally against ``s1``.
 
     Args:
-        s1 (str): First sequence (shorter or equal).
-        s2 (str): Second sequence (longer or equal).
+        s1 (str): First sequence.
+        s2 (str): Second sequence.
         n1 (int): Length of first sequence.
         n2 (int): Length of second sequence.
         settings (PrimerDimerSettings): Settings to use.
 
     Returns:
-        tuple[float, int, int]: Best quality score, best position, and overlap
-            length.
+        tuple[float, int, int]: Best quality score, best position (may be
+            negative when ``n1 > n2``), and overlap length.
     """
     best_quality: float = float("-inf")
     best_pos: int = 0
     weights = settings.weights
+    start_pos = min(0, n2 - n1) if n2 > 0 else 0
 
     if s1.isascii() and s2.isascii() and n1 <= len(s1) and n2 <= len(s2):
         lut = weights.ascii_lut
         b1_rev = s1[:n1].encode("ascii")[::-1]
         b2 = s2[:n2].encode("ascii")
+        for left_end in range(start_pos, 0):
+            q = 0.0
+            for c1_b, c2_b in zip(
+                b1_rev[-left_end : -left_end + n2], b2, strict=False
+            ):
+                q += lut[c1_b][c2_b]
+            if q >= best_quality:
+                best_quality = q
+                best_pos = left_end
         for left_end in range(n2):
             q = 0.0
             for c1_b, c2_b in zip(
@@ -343,13 +374,16 @@ def calculate_dimer_stats(
                 best_quality = q
                 best_pos = left_end
     else:
-        for left_end in range(n2):
+        for left_end in range(start_pos, n2):
             q = 0.0
-            current_overlap = min(n1, n2 - left_end)
+            p1_rev_start = max(0, -left_end)
+            p2_start = max(0, left_end)
+            current_overlap = min(n1 - p1_rev_start, n2 - p2_start)
+            p1_last = n1 - 1 - p1_rev_start
 
             for offset in range(current_overlap):
-                c1 = s1[n1 - 1 - offset]
-                c2 = s2[left_end + offset]
+                c1 = s1[p1_last - offset]
+                c2 = s2[p2_start + offset]
                 try:
                     q += weights[c1, c2]
                 except KeyError:
@@ -359,7 +393,7 @@ def calculate_dimer_stats(
                 best_quality = q
                 best_pos = left_end
 
-    overlap_len = min(n1, n2 - best_pos)
+    overlap_len = min(n1 - max(0, -best_pos), n2 - max(0, best_pos))
     return best_quality, best_pos, overlap_len
 
 
@@ -371,17 +405,19 @@ def generate_primer_dimer(
 ) -> PrimerDimer:
     """Calculate the dimer potential (quality) between two primers.
 
-    The algorithm mimics the Amplify4 implementation. It aligns the 3' end
-    of primer 1 (p1) with different positions on primer 2 (p2) and scores the
-    antiparallel overlap.
+    The algorithm mimics the Amplify4 implementation. It evaluates all
+    3'-extendable antiparallel overlaps between ``p1`` and ``p2`` (both mutual
+    3'-to-3' overlaps and internal alignments of the shorter primer inside the
+    longer primer).
 
     Args:
-        p1 (Primer): The first primer (3' end aligned against p2).
+        p1 (Primer): The first primer.
         p2 (Primer): The second primer.
         settings (PrimerDimerSettings): Settings to use.
         reorder (bool, optional): If True, reorders primers so the shorter
-            primer is primer_1 and evaluates symmetric binding. Defaults to
-            True.
+            primer is ``primer_1`` (non-negative ``p1_pos``) and evaluates
+            reverse orientation for equal-length distinct primers. Defaults
+            to True.
 
     Returns:
         PrimerDimer: The best dimer alignment found.

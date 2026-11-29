@@ -11,9 +11,13 @@ For each pair combination step, 4 primer dimer alignments are evaluated:
 1. **Forward Self-Dimer**: Self-dimerisation potential of the forward primer.
 2. **Reverse Self-Dimer**: Self-dimerisation potential of the reverse primer.
 3. **Forward-Reverse Cross-Dimer**: Cross-dimerisation alignment with the
-   forward primer 3' end against the reverse primer.
+   reverse primer on top (`5' → 3'`) and the forward primer on bottom
+   (`3' → 5'`), evaluating all 3'-extendable alignments across both primers.
 4. **Reverse-Forward Cross-Dimer**: Cross-dimerisation alignment with the
-   reverse primer 3' end against the forward primer.
+   forward primer on top (`5' → 3'`) and the reverse primer on bottom
+   (`3' → 5'`). Under symmetric dimer weights (including the defaults), this
+   yields the same quality score, overlap, and physical duplex (rotated 180°) as
+   Forward-Reverse Cross-Dimer; under custom asymmetric weights it may differ.
 
 All four alignments always contribute to the pair's aggregate **Max Quality**
 and **Max Overlap** metrics (and therefore to the results grid and best-pair

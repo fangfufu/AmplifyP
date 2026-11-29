@@ -977,3 +977,41 @@ def test_primer_designer_2d_create_async_chunked_template_search() -> None:
         )
     assert aborted_rev.aborted is True
     assert len(aborted_rev) == 0
+
+
+def test_primer_designer_2d_cross_dimer_symmetry() -> None:
+    """Guarantee Fwd-Rev and Rev-Fwd cross-dimers are symmetrical in 2D."""
+    # Covers len(fwd) > len(rev), len(fwd) == len(rev), and len(fwd) < len(rev),
+    # with complementary motifs near each 5' end so negative-offset internal
+    # alignments are exercised in both directions.
+    fwd_dna = DNA("GGGGGTTTTTAAAAAT")  # lengths 16 down to 6
+    rev_dna = DNA("ACCCCCGTTTTCCCCC")  # lengths 16 down to 5
+    designer = PrimerDesigner2D(
+        fwd_dna=fwd_dna,
+        fwd_min_length=6,
+        rev_dna=rev_dna,
+        rev_min_length=5,
+    )
+
+    assert len(designer) == 11 * 12
+    saw_neg_fwd_rev = False
+    saw_neg_rev_fwd = False
+
+    for step in designer.all_steps:
+        fr = step.fwd_rev
+        rf = step.rev_fwd
+
+        assert fr.quality == rf.quality
+        assert fr.overlap == rf.overlap
+        assert fr.binding_strength_str == rf.binding_strength_str[::-1]
+        assert (len(fr.primer_1) - 1) + fr.p1_pos == (
+            len(rf.primer_1) - 1
+        ) + rf.p1_pos
+
+        if fr.p1_pos < 0:
+            saw_neg_fwd_rev = True
+        if rf.p1_pos < 0:
+            saw_neg_rev_fwd = True
+
+    assert saw_neg_fwd_rev
+    assert saw_neg_rev_fwd

@@ -461,3 +461,110 @@ def test_primer_dimer_binding_strength_non_ascii_fallback() -> None:
         settings=settings,
     )
     assert dimer.binding_strength_str == " :|:"
+
+    # Negative p1_pos in non-ASCII fallback
+    non_ascii_long = Primer._from_validated(
+        "\u00c0\u00c0\u00c0\u00c0TTTT",
+        "\u00c0\u00c0\u00c0\u00c0TTTT",
+        DNAType.PRIMER,
+        "non_ascii_long",
+        DNADirection.FWD,
+    )
+    dimer_neg = PrimerDimer(
+        primer_1=non_ascii_long,
+        primer_2=Primer("ACGT"),
+        quality=20.0,
+        overlap=4,
+        p1_pos=-4,
+        settings=settings,
+    )
+    assert dimer_neg.binding_strength_str == " :|:"
+
+
+def test_unequal_length_primer_symmetry_without_reorder() -> None:
+    """Test generate_primer_dimer(..., reorder=False) is symmetrical."""
+    generator = PrimerDimerGenerator()
+
+    # Pairs covering internal matches, Amplify 4 examples, and tie-breaking.
+    primer_pairs = [
+        (
+            Primer("GGGGGAAAAATTTTT", name="long"),
+            Primer("CCCCC", name="short"),
+        ),
+        (
+            Primer("CCCCCAAACCCCC", name="tied_mixed"),
+            Primer("GGGGG", name="short_g"),
+        ),
+        (
+            Primer("CCCCCAAACCCCCAAAA", name="tied_neg"),
+            Primer("GGGGG", name="short_g"),
+        ),
+        (primer_10289, primer_11bp),
+        (primer_1701, primer_11bp),
+        (primer_10290, primer_11bp),
+    ]
+
+    for p_a, p_b in primer_pairs:
+        d_fwd = generator.generate_primer_dimer(p_a, p_b, reorder=False)
+        d_rev = generator.generate_primer_dimer(p_b, p_a, reorder=False)
+        d_re = generator.generate_primer_dimer(p_a, p_b, reorder=True)
+
+        assert d_fwd.primer_1 == p_a
+        assert d_fwd.primer_2 == p_b
+        assert d_rev.primer_1 == p_b
+        assert d_rev.primer_2 == p_a
+
+        assert d_fwd.quality == d_rev.quality == d_re.quality
+        assert d_fwd.overlap == d_rev.overlap == d_re.overlap
+        assert (len(p_a) - 1) + d_fwd.p1_pos == (len(p_b) - 1) + d_rev.p1_pos
+        assert d_fwd.binding_strength_str == d_rev.binding_strength_str[::-1]
+
+    # Explicit negative-offset alignment and formatting checks.
+    d_long_short = generator.generate_primer_dimer(
+        primer_10289, primer_11bp, reorder=False
+    )
+    assert d_long_short.quality == pytest.approx(30.0)
+    assert d_long_short.overlap == 11
+    assert d_long_short.p1_pos == -2
+    assert d_long_short.binding_strength_str == "||  ||  || "
+
+    align_named = d_long_short.format_alignment(
+        separator="-", include_names=True
+    )
+    assert align_named.top_name_line == "  11bp"
+    assert align_named.top_seq_line == "  5'-ATTAACCCTTA-3'"
+    assert align_named.bonds_line == "     ||  ||  || "
+    assert align_named.bottom_seq_line == "3'-TGTAGCTGCAAAGCGCGACG-5'"
+    assert align_named.bottom_name_line == "                    10289"
+
+    align_plain = d_long_short.format_alignment(
+        separator=" ", include_names=False
+    )
+    assert align_plain.top_name_line == ""
+    assert align_plain.bottom_name_line == ""
+    assert align_plain.top_seq_line == "  5' ATTAACCCTTA 3'"
+    assert align_plain.bonds_line == "     ||  ||  || "
+    assert align_plain.bottom_seq_line == "3' TGTAGCTGCAAAGCGCGACG 5'"
+
+    # Pure 5'-to-5' overlaps (neither 3' end paired) remain excluded.
+    p5_a = Primer("CCCCCCAAAAAAAA", name="p5_a")
+    p5_b = Primer("GGGGGGAAAAAAAA", name="p5_b")
+    d5_fwd = generator.generate_primer_dimer(p5_a, p5_b, reorder=False)
+    d5_rev = generator.generate_primer_dimer(p5_b, p5_a, reorder=False)
+    assert d5_fwd.quality == pytest.approx(-20.0)
+    assert d5_fwd.overlap == 1
+    assert d5_rev.quality == d5_fwd.quality
+    assert d5_rev.overlap == d5_fwd.overlap
+
+    # Non-ASCII fallback in calculate_dimer_stats matches ASCII for n1 > n2.
+    ascii_stats = calculate_dimer_stats("GGGGGZAAAATTTTT", "CCCCC", 15, 5)
+    non_ascii_stats = calculate_dimer_stats(
+        "GGGGG\u00c0AAAATTTTT", "CCCCC", 15, 5
+    )
+    assert ascii_stats == (150.0, -10, 5)
+    assert non_ascii_stats == ascii_stats
+    assert calculate_dimer_stats("CCCCC", "GGGGG\u00c0AAAATTTTT", 5, 15) == (
+        150.0,
+        0,
+        5,
+    )
