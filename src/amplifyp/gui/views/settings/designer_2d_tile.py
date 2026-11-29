@@ -53,7 +53,9 @@ class Designer2DTile(ft.ExpansionTile):  # type: ignore[misc]
             ],
             expand=True,
             on_select=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         self.show_rev_fwd_checkbox = BorderedCheckbox(

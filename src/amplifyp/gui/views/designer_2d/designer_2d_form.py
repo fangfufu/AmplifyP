@@ -60,7 +60,9 @@ class Designer2DForm(BaseDesignerForm):
             expand=True,
             multiline=False,
             autofocus=True,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             on_submit=self._on_submit_event,
             on_change=self._on_fwd_dna_change,
         )
@@ -69,14 +71,18 @@ class Designer2DForm(BaseDesignerForm):
             read_only=True,
             width=90,
             text_align=ft.TextAlign.CENTER,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             content_padding=ft.Padding(8, 4, 8, 4),
         )
         self.fwd_min_len_input = ft.TextField(
             hint_text="e.g. 18",
             value="",
             width=160,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             on_submit=self._on_submit_event,
             on_change=self._clear_field_error,
         )
@@ -84,7 +90,9 @@ class Designer2DForm(BaseDesignerForm):
             hint_text="e.g. CGTACGATGC...",
             expand=True,
             multiline=False,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             on_submit=self._on_submit_event,
             on_change=self._on_rev_dna_change,
         )
@@ -100,14 +108,18 @@ class Designer2DForm(BaseDesignerForm):
             read_only=True,
             width=90,
             text_align=ft.TextAlign.CENTER,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             content_padding=ft.Padding(8, 4, 8, 4),
         )
         self.rev_min_len_input = ft.TextField(
             hint_text="e.g. 18",
             value="",
             width=160,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             on_submit=self._on_submit_event,
             on_change=self._clear_field_error,
         )
@@ -116,7 +128,9 @@ class Designer2DForm(BaseDesignerForm):
             value="",
             expand=True,
             disabled=True,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
             height=48,
             on_submit=self._on_submit_event,
             on_change=self._clear_field_error,

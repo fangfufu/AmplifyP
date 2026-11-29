@@ -53,14 +53,18 @@ class DimerTile(ft.ExpansionTile):  # type: ignore[misc]
             value="3",
             expand=True,
             on_change=on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_pd_threshold = ft.TextField(
             label="Threshold",
             value="60.0",
             expand=True,
             on_change=on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         settings_map["pd_min_overlap"] = self.set_pd_min_overlap

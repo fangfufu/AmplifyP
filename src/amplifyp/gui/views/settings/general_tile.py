@@ -84,7 +84,9 @@ class GeneralTile(ft.ExpansionTile):  # type: ignore[misc]
             ],
             expand=True,
             on_select=self.on_change_handler,  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         self.set_colour_scheme = ft.Dropdown(
@@ -99,7 +101,9 @@ class GeneralTile(ft.ExpansionTile):  # type: ignore[misc]
             ],
             expand=True,
             on_select=self._on_colour_scheme_change,  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_sequence_separator = ft.Dropdown(
             label="5'/3' Sequence Separator",
@@ -110,7 +114,9 @@ class GeneralTile(ft.ExpansionTile):  # type: ignore[misc]
             value=self.settings.get("sequence_separator", "Dash ('-')"),
             expand=True,
             on_select=self.on_change_handler,  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         self._dummy_colour_deficient = ft.Checkbox(visible=False)
@@ -138,7 +144,9 @@ class GeneralTile(ft.ExpansionTile):  # type: ignore[misc]
             ],
             expand=True,
             on_select=self.on_change_handler,  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.check_button = ft.OutlinedButton(
             "Check for Updates",
@@ -517,7 +525,9 @@ class GeneralTile(ft.ExpansionTile):  # type: ignore[misc]
         self.set_sequence_separator.value = self.settings.get(
             "sequence_separator", "Dash ('-')"
         )
-        self.set_colour_scheme.border_color = GUIColours.OUTLINE
+        self.set_colour_scheme.border = ft.OutlineInputBorder(
+            side=ft.BorderSide(color=GUIColours.OUTLINE)
+        )
         if self._status_state == "error":
             self.status_text.color = GUIColours.ERROR_RED
         elif self._status_state == "success":

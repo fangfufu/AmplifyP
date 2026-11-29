@@ -52,7 +52,9 @@ class InputTile(ft.ExpansionTile):  # type: ignore[misc]
             ],
             expand=True,
             on_select=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         self.fixed_height_primer_info_checkbox = BorderedCheckbox(
@@ -82,7 +84,9 @@ class InputTile(ft.ExpansionTile):  # type: ignore[misc]
             ],
             expand=True,
             on_select=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
 
         self.settings_map["primer_info_panel_position"] = (
@@ -105,35 +109,45 @@ class InputTile(ft.ExpansionTile):  # type: ignore[misc]
             value="50.0",
             expand=True,
             on_change=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_tm_dnap_conc = ft.TextField(
             label="DNA Pol Conc",
             value="0.0",
             expand=True,
             on_change=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_tm_mono_salt = ft.TextField(
             label="Monovalent Salt Conc (mM)",
             value="50.0",
             expand=True,
             on_change=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_tm_div_salt = ft.TextField(
             label="Divalent Salt Conc (mM)",
             value="1.5",
             expand=True,
             on_change=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_tm_dNTP_conc = ft.TextField(
             label="dNTP Conc (mM)",
             value="0.0",
             expand=True,
             on_change=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.set_tm_method = ft.Dropdown(
             label="Tm Calculation Method",
@@ -143,7 +157,9 @@ class InputTile(ft.ExpansionTile):  # type: ignore[misc]
             ],
             expand=True,
             on_select=self.on_change_handler,
-            border_color=GUIColours.OUTLINE,
+            border=ft.OutlineInputBorder(
+                side=ft.BorderSide(color=GUIColours.OUTLINE)
+            ),
         )
         self.settings_map["tm_dna_conc"] = self.set_tm_dna_conc
         self.settings_map["tm_dnap_conc"] = self.set_tm_dnap_conc
