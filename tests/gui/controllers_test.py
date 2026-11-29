@@ -941,3 +941,28 @@ def test_settings_view_change_saves_only_changed_keys() -> None:
         mock_ui.assert_called_once()
         assert mock_save.call_count == 1
         assert "dark_mode" in mock_save.call_args.kwargs["keys"]
+
+
+def test_update_pcr_button_state_enables_disabled_buttons() -> None:
+    """Test update_pcr_button_state enables disabled PCR and dimers buttons."""
+    mock_page = MagicMock(spec=ft.Page)
+    mock_page.web = False
+    mock_page.window = MagicMock()
+    mock_page.controls = []
+
+    controller = GUIController(page=mock_page)
+    controller.initialise(load_settings=False)
+
+    pcr_btn = ft.FilledButton(
+        "PCR", disabled=True, ref=controller.pcr_button_ref
+    )
+    dimers_btn = ft.FilledButton(
+        "Dimers", disabled=True, ref=controller.dimers_button_ref
+    )
+    mock_page.update.reset_mock()
+
+    controller.update_pcr_button_state(sync=False, update_page=True)
+
+    assert pcr_btn.disabled is False
+    assert dimers_btn.disabled is False
+    mock_page.update.assert_called_once()

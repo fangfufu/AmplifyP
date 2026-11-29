@@ -1791,3 +1791,73 @@ def test_template_toolbar_button_groups() -> None:
         template_input.action_group,
         template_input.casing_group,
     ]
+
+
+def test_events_mounted_runtime_errors_and_template_on_change() -> None:
+    """Cover mounted update RuntimeError guards and template on_change."""
+    from amplifyp.gui.views.input.events import (
+        handle_field_blur,
+        on_change_handler,
+    )
+
+    mock_page = MagicMock(spec=ft.Page)
+    input_data = GUIInput()
+    input_data.primers = [{"name": "P1", "seq": "INVALID!", "active": True}]
+    on_change_cb = MagicMock()
+    view = InputView(mock_page, input_data, on_change=on_change_cb)
+    view.update_ui()
+
+    # 1. handle_field_blur catches RuntimeError from row.update() when mounted
+    row0 = view.primers_list.controls[0]
+    row0.set_error(None)
+    blur_ev = MagicMock(spec=ft.ControlEvent)
+    blur_ev.control = row0.seq_field
+    with (
+        patch(
+            "amplifyp.gui.views.input.events.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(row0, "update", side_effect=RuntimeError("detached")),
+    ):
+        handle_field_blur(view, blur_ev)
+
+    # 2. on_change_handler calls view.on_change for template controls
+    tpl_ev = MagicMock(spec=ft.ControlEvent)
+    tpl_ev.control = view.template_sequence
+    on_change_handler(view, tpl_ev)
+    on_change_cb.assert_called_once_with(tpl_ev)
+
+    # 3. on_change_handler catches RuntimeError on enter-key control.update()
+    input_data.primers = [{"name": "P1", "seq": "ATGC", "active": True}]
+    view.update_ui()
+    row0 = view.primers_list.controls[0]
+    enter_ev = MagicMock(spec=ft.ControlEvent)
+    enter_ev.control = row0.name_field
+    row0.name_field.value = "P1\n"
+    with (
+        patch(
+            "amplifyp.gui.views.input.events.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            row0.name_field, "update", side_effect=RuntimeError("detached")
+        ),
+    ):
+        on_change_handler(view, enter_ev)
+    assert row0.name_field.value == "P1"
+
+    # 4. on_change_handler catches RuntimeError on single-line newline paste
+    newline_ev = MagicMock(spec=ft.ControlEvent)
+    newline_ev.control = row0.name_field
+    row0.name_field.value = "P1_edited\n"
+    with (
+        patch(
+            "amplifyp.gui.views.input.events.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            row0.name_field, "update", side_effect=RuntimeError("detached")
+        ),
+    ):
+        on_change_handler(view, newline_ev)
+    assert row0.name_field.value == "P1_edited"

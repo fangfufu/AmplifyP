@@ -384,3 +384,194 @@ def test_read_pyodide_metadata_fallbacks_and_errors(tmp_path: Path) -> None:
     ):
         mod.main()
         mock_bundle.assert_called_once_with(tmp_path.resolve())
+
+
+def test_bundle_web_deps_edge_cases_and_errors(tmp_path: Path) -> None:
+    """Cover remaining branches in scripts/bundle_web_deps.py."""
+    mod = _load_bundle_module()
+
+    # 1. Missing app.tar.gz
+    empty_dist = tmp_path / "empty_dist"
+    empty_dist.mkdir()
+    with pytest.raises(FileNotFoundError, match="Expected web archive"):
+        mod.bundle_web_dependencies(empty_dist)
+
+    # 2. _resolve_emscripten_graph: skipped marker, extras, unconditional dep
+    env = mod._make_emscripten_env("3.14.2")
+    dep_a = _FakeDistribution(
+        version="1.0.0",
+        files=[],
+        base_dir=tmp_path,
+        requires=[
+            "dep-b>=1.0",
+            'dep-c>=1.0; extra == "myextra"',
+            'dep-win>=1.0; sys_platform == "win32"',
+        ],
+    )
+    dep_leaf = _FakeDistribution(version="1.0.0", files=[], base_dir=tmp_path)
+
+    def _fake_dist(name: str) -> _FakeDistribution:
+        return dep_a if name.lower() == "pkg-a" else dep_leaf
+
+    with patch("importlib.metadata.distribution", side_effect=_fake_dist):
+        resolved = mod._resolve_emscripten_graph(
+            [
+                'ignored-win==1.0; sys_platform == "win32"',
+                "pkg-a[myextra]==1.0.0",
+                "pkg-a[myextra]>=1.0.0",
+            ],
+            env,
+        )
+    assert set(resolved.keys()) == {"pkg-a", "dep-b", "dep-c"}
+
+    # 3. _ensure_pyodide_wheel: invalid name, existing dest, non-HTTPS, valid
+    pyodide_dir = tmp_path / "pyodide"
+    cache_dir = tmp_path / "cache"
+    pyodide_dir.mkdir()
+
+    with pytest.raises(RuntimeError, match="Invalid wheel entry"):
+        mod._ensure_pyodide_wheel(
+            {"file_name": "bad.tar.gz"},
+            _PYODIDE_VERSION,
+            pyodide_dir,
+            cache_dir,
+        )
+
+    wheel_bytes = b"valid-wheel-payload"
+    wheel_sha = hashlib.sha256(wheel_bytes).hexdigest()
+    valid_entry = {
+        "name": "numpy",
+        "version": "2.0.0",
+        "file_name": "numpy-2.0.0-cp314-wasm32.whl",
+        "sha256": wheel_sha,
+        "depends": ["missing-dep"],
+    }
+
+    # Non-HTTPS URL check
+    with (
+        patch.object(
+            mod, "_CDN_WHEEL_URL", "http://insecure/{version}/{filename}"
+        ),
+        pytest.raises(ValueError, match="Refusing non-HTTPS wheel URL"),
+    ):
+        mod._ensure_pyodide_wheel(
+            valid_entry, _PYODIDE_VERSION, pyodide_dir, cache_dir
+        )
+
+    # Valid download path
+    with patch(
+        "urllib.request.urlopen",
+        return_value=io.BytesIO(wheel_bytes),
+    ):
+        dest = mod._ensure_pyodide_wheel(
+            valid_entry, _PYODIDE_VERSION, pyodide_dir, cache_dir
+        )
+    assert dest.read_bytes() == wheel_bytes
+
+    # Already exists in dest_path with matching sha256
+    assert (
+        mod._ensure_pyodide_wheel(
+            valid_entry, _PYODIDE_VERSION, pyodide_dir, cache_dir
+        )
+        == dest
+    )
+
+    # 4. _ensure_pyodide_package_tree: already downloaded & missing dependency
+    downloaded = {"already-done"}
+    mod._ensure_pyodide_package_tree(
+        "already-done", {}, _PYODIDE_VERSION, pyodide_dir, cache_dir, downloaded
+    )
+    with pytest.raises(RuntimeError, match="missing dependency 'missing-dep'"):
+        mod._ensure_pyodide_package_tree(
+            "numpy",
+            {"numpy": valid_entry},
+            _PYODIDE_VERSION,
+            pyodide_dir,
+            cache_dir,
+            downloaded,
+        )
+
+    # 5. _repack_app_archive: directory member & exception cleanup
+    dir_archive = tmp_path / "dir_app.tar.gz"
+    with tarfile.open(dir_archive, "w:gz") as tar:
+        dir_info = tarfile.TarInfo(name="subdir")
+        dir_info.type = tarfile.DIRTYPE
+        tar.addfile(dir_info)
+    mod._repack_app_archive(dir_archive, {}, ["numpy==2.0.0"])
+
+    with (
+        patch("os.replace", side_effect=OSError("disk full")),
+        pytest.raises(OSError, match="disk full"),
+    ):
+        mod._repack_app_archive(dir_archive, {}, [])
+
+    # 6. _bundle_fallback_symbol_fonts: no match, existing, non-HTTPS, error
+    font_dist = tmp_path / "font_dist"
+    font_dist.mkdir()
+    (font_dist / "main.dart.js").write_text("var x = 1;", encoding="utf-8")
+    assert mod._bundle_fallback_symbol_fonts(font_dist, tmp_path / "fc") == 0
+
+    rel_font = "notosanssymbols/v43/test.woff2"
+    (font_dist / "main.dart.js").write_text(f'"{rel_font}"', encoding="utf-8")
+    with (
+        patch.object(mod, "_GSTATIC_FONT_URL", "http://insecure/{rel_path}"),
+        pytest.raises(ValueError, match="Refusing non-HTTPS font URL"),
+    ):
+        mod._bundle_fallback_symbol_fonts(font_dist, tmp_path / "fc")
+
+    with (
+        patch("urllib.request.urlopen", side_effect=OSError("network err")),
+        pytest.raises(OSError, match="network err"),
+    ):
+        mod._bundle_fallback_symbol_fonts(font_dist, tmp_path / "fc")
+
+    existing_font = font_dist / "assets" / "fonts" / rel_font
+    existing_font.parent.mkdir(parents=True)
+    existing_font.write_bytes(b"already-here")
+    assert mod._bundle_fallback_symbol_fonts(font_dist, tmp_path / "fc") == 1
+
+    # 7. bundle_web_dependencies: non-autoloaded Pyodide wheel & no Python files
+    dist_dir2, _pyodide_dir2, cache_root2 = _setup_mock_dist(
+        tmp_path / "case_np",
+        ["numpy==2.0.0"],
+        lock_packages={
+            "numpy": {
+                "name": "numpy",
+                "version": "2.0.0",
+                "file_name": "numpy-2.0.0-cp314-wasm32.whl",
+                "sha256": wheel_sha,
+                "depends": [],
+            },
+            "msgpack": _msgpack_lock_entry(wheel_bytes),
+        },
+        cached_wheels={
+            "numpy-2.0.0-cp314-wasm32.whl": wheel_bytes,
+            _MSGPACK_WHEEL: wheel_bytes,
+        },
+    )
+    fake_np = _FakeDistribution(
+        version="2.0.0",
+        files=[Path("numpy/_core.so")],
+        base_dir=tmp_path,
+    )
+    with patch("importlib.metadata.distribution", return_value=fake_np):
+        mod.bundle_web_dependencies(dist_dir2, cache_root=cache_root2)
+    with tarfile.open(dist_dir2 / "app.tar.gz", "r:gz") as tar:
+        req_f = tar.extractfile("requirements.txt")
+        assert req_f is not None
+        assert req_f.read().decode("utf-8").strip() == "numpy==2.0.0"
+
+    dist_dir3, _pyodide_dir3, cache_root3 = _setup_mock_dist(
+        tmp_path / "case_nopy",
+        ["empty-pkg==1.0.0"],
+    )
+    empty_pkg = _FakeDistribution(
+        version="1.0.0",
+        files=[Path("empty_pkg/README.txt")],
+        base_dir=tmp_path,
+    )
+    with (
+        patch("importlib.metadata.distribution", return_value=empty_pkg),
+        pytest.raises(RuntimeError, match="no Python files found"),
+    ):
+        mod.bundle_web_dependencies(dist_dir3, cache_root=cache_root3)

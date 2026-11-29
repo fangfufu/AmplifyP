@@ -2364,6 +2364,13 @@ def test_primer_list_isolation_auto_update_and_mounted_guards() -> None:
     with patch.object(
         type(mounted_ctrl),
         "page",
+        new=property(lambda _self: None),
+    ):
+        assert is_control_mounted(mounted_ctrl) is False
+
+    with patch.object(
+        type(mounted_ctrl),
+        "page",
         new=property(lambda _self: fake_page),
     ):
         assert is_control_mounted(mounted_ctrl) is False
@@ -2428,15 +2435,185 @@ def test_primer_list_isolation_auto_update_and_mounted_guards() -> None:
         mock_dimer.return_value = MagicMock(overlap=0, quality=0)
         info_panel.update_panel(
             focused_idx=0,
-            input_data=input_data,
+            input_data=view.input_data,
             app_page=view.app_page,
             on_update_highlights=MagicMock(),
         )
         assert mock_dimer.call_count == 1
         info_panel.update_panel(
             focused_idx=0,
-            input_data=input_data,
+            input_data=view.input_data,
             app_page=view.app_page,
             on_update_highlights=MagicMock(),
         )
         assert mock_dimer.call_count == 1
+
+
+def test_primer_components_uncovered_branches() -> None:
+    """Cover remaining branches in info_panel, primer input, list, row, etc."""
+    view, _page, input_data, settings = _setup_test_view()
+    input_data.primers = [
+        {"name": "P1", "seq": "ATGCATGCATGCATGC", "active": True},
+        {"name": "P2", "seq": "GCTAGCTAGCTAGCTA", "active": False},
+    ]
+    view.update_ui()
+
+    info_panel = view.primer_input.primer_info_panel
+    # 1. InfoPanel colour/font reset on empty & valid focus, _update_safe error
+    info_panel.info_header_text.color = "wrong"
+    info_panel.info_seq_text.font_family = "wrong"
+    info_panel.info_dimer_text.color = "wrong"
+    info_panel._last_render_key = None
+    info_panel.update_panel(
+        focused_idx=None,
+        input_data=input_data,
+        app_page=view.app_page,
+        on_update_highlights=MagicMock(),
+    )
+    assert info_panel.info_header_text.color == GUIColours.TEXT_ON_SURFACE
+    assert info_panel.info_dimer_text.color == GUIColours.ERROR_RED
+
+    info_panel.info_header_text.color = "wrong"
+    info_panel.info_dimer_text.color = "wrong"
+    info_panel._last_render_key = None
+    info_panel.update_panel(
+        focused_idx=0,
+        input_data=input_data,
+        app_page=view.app_page,
+        on_update_highlights=MagicMock(),
+    )
+    assert info_panel.info_header_text.color == GUIColours.TEXT_ON_SURFACE
+    assert info_panel.info_dimer_text.color == GUIColours.ERROR_RED
+
+    with (
+        patch(
+            "amplifyp.gui.views.input.primer.info_panel.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            info_panel, "update", side_effect=RuntimeError("detached")
+        ),
+    ):
+        info_panel._update_safe()
+
+    # 2. PrimerInput mounted RuntimeError guards
+    primer_input = view.primer_input
+    with (
+        patch(
+            "amplifyp.gui.views.input.primer.input.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            primer_input, "update", side_effect=RuntimeError("detached")
+        ),
+        patch.object(
+            primer_input.delete_selected_button,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+        patch.object(
+            primer_input.reverse_complement_button,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+        patch.object(
+            primer_input.primers_list,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+        patch.object(
+            primer_input.all_primers_checkbox,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+        patch.object(
+            primer_input.primer_header,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+    ):
+        primer_input._reposition_info_panel(update=True)
+        primer_input.update_ui()
+
+        primer_input.selected_indices = {0}
+        primer_input._update_delete_button_disabled_state()
+
+        primer_input.all_primers_checkbox.value = True
+        primer_input._on_toggle_all_primers(MagicMock())
+
+        primer_input.all_primers_checkbox.value = False
+        primer_input._update_header_checkbox_state(update=True)
+
+        primer_input.selected_indices = {1}
+        primer_input.primer_header.up_button.disabled = True
+        primer_input._update_header_buttons_state()
+
+    # 3. LayoutManager._update_visible_row_widths when controls are mounted
+    row0 = cast("PrimerRow", primer_input.primers_list.controls[0])
+    with (
+        patch(
+            "amplifyp.gui.views.input.primer.layout_manager.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(row0.name_scroll, "update") as mock_ns_update,
+    ):
+        primer_input.layout_manager._update_visible_row_widths([row0])
+        mock_ns_update.assert_called_once()
+
+    # 4. PrimerList._apply_row_updates (or update_list_ui) RuntimeError guard
+    with (
+        patch(
+            "amplifyp.gui.views.input.primer.list.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            primer_input.primers_list,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+    ):
+        primer_input.primers_list.update_list_ui()
+
+    # 5. PrimerRow double-tap, clear_error, and update_appearance
+    double_click_cb = MagicMock()
+    row0._on_row_double_click = double_click_cb
+    row0._handle_row_double_tap(MagicMock())
+    double_click_cb.assert_called_once_with(row0.idx, row0.name_field)
+
+    row0.name_field.error = "err"
+    row0.seq_field.error = "err"
+    row0.checkbox.disabled = True
+    assert row0.set_error(None) is True
+    assert row0.name_field.error is None
+    assert row0.seq_field.error is None
+    assert row0.checkbox.disabled is False
+
+    row0._drag_icon.color = "wrong"
+    row0.active_divider.bgcolor = "wrong"
+    cast(ft.Container, row0.divider.content).bgcolor = "wrong"
+    row0.tm_divider.bgcolor = "wrong"
+    row0.tm_text.size = 99
+    row0.update_appearance("Courier", settings)
+    assert row0._drag_icon.color == GUIColours.DIVIDER_GREY
+    assert row0.active_divider.bgcolor == GUIColours.DIVIDER_GREY
+    assert cast(ft.Container, row0.divider.content).bgcolor == (
+        GUIColours.DIVIDER_GREY
+    )
+    assert row0.tm_divider.bgcolor == GUIColours.DIVIDER_GREY
+    assert row0.tm_text.size == settings.get("font_size_body", 13)
+
+    # 6. TemplateInput._update_status_bar RuntimeError guard
+    tpl_input = view.template_input
+    tpl_input.status_text.value = "stale"
+    with (
+        patch(
+            "amplifyp.gui.views.input.template.input.is_control_mounted",
+            return_value=True,
+        ),
+        patch.object(
+            tpl_input.status_bar,
+            "update",
+            side_effect=RuntimeError("detached"),
+        ),
+    ):
+        tpl_input._update_status_bar(update=True)
