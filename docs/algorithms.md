@@ -21,27 +21,27 @@ flowchart LR
     RC --> RO["ReplicationOrigin<br/>(Primability, Stability, Quality)"]
     RO --> AG["AmpliconGenerator & PCR<br/>(Product Assembly & Q-Score)"]
 
-    P --> PD["PrimerDimerGenerator<br/>(3'-Anchored Antiparallel Scoring)"]
+    P --> PD["PrimerDimerGenerator<br/>(3'-Extendable Antiparallel Scoring)"]
     P --> TM["Melting Temperature (Tm)<br/>(SantaLucia/Owczarzy & Amplify 4)"]
 
     PD --> D1["PrimerDesigner1D<br/>(1D Terminal Truncation)"]
     RC -. "Optional origin filter" .-> D1
     PD --> D2["PrimerDesigner2D<br/>(2D Pairwise Truncation Grid)"]
-    AG -. "Optional amplicon filter" .-> D2
+    RC -. "Optional amplicon count filter" .-> D2
 ```
 
-| Algorithmic Component                     | Core Module                                                                                                                        | Primary Classes / Functions                                                                              |
-| :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
-| Sequence representation & IUPAC codes     | [`dna.py`](../src/amplifyp/dna.py)                                                                                                 | `DNA`, `Primer`, `Nucleotides`, `DNAType`, `DNADirection`                                                |
-| Directed template coordinates             | [`dir_idx.py`](../src/amplifyp/dir_idx.py)                                                                                         | `DirIdx`, `DirIdxDb`                                                                                     |
-| Scoring tables & biophysical parameters   | [`settings.py`](../src/amplifyp/settings.py)                                                                                       | `BasePairWeightsTbl`, `LengthWiseWeightTbl`, `ReplicationSettings`, `PrimerDimerSettings`, `TMSettings`  |
-| Replication origin evaluation             | [`origin.py`](../src/amplifyp/origin.py)                                                                                           | `ReplicationOrigin`, `Amplify4FwdOrigin`, `Amplify4RevOrigin`                                            |
-| Template padding & sliding-window search  | [`repliconf.py`](../src/amplifyp/repliconf.py)                                                                                     | `Repliconf`, `OriginContextAlignment`                                                                    |
-| Amplicon synthesis & `Q`-score estimation | [`amplicon.py`](../src/amplifyp/amplicon.py)                                                                                       | `Amplicon`, `AmpliconGenerator`, `AmpliconQuality`, `AmpliconRanking`, `sort_amplicons`                  |
-| Reaction orchestration                    | [`pcr.py`](../src/amplifyp/pcr.py)                                                                                                 | `PCR`, `PrimerBinding`                                                                                   |
-| Self-dimer & cross-dimer hybridisation    | [`dimer.py`](../src/amplifyp/dimer.py)                                                                                             | `PrimerDimer`, `PrimerDimerGenerator`, `calculate_dimer_stats`, `generate_primer_dimer`                  |
-| Melting temperature (`Tm`) models         | [`melting.py`](../src/amplifyp/melting.py)                                                                                         | `calculate_tm`, `calculate_tm_santalucia_1998_owczarzy_2008`, `calculate_tm_lander_amplify4`, `TmMethod` |
-| 1D & 2D truncation primer design          | [`primer_designer_1d.py`](../src/amplifyp/primer_designer_1d.py), [`primer_designer_2d.py`](../src/amplifyp/primer_designer_2d.py) | `PrimerDesigner1D`, `PrimerDesigner2D`, `PrimerDimers2D`, `FilterMetric`                                 |
+| Algorithmic Component                     | Core Module                                                                                                                        | Primary Classes / Functions                                                                                                               |
+| :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| Sequence representation & IUPAC codes     | [`dna.py`](../src/amplifyp/dna.py)                                                                                                 | `DNA`, `Primer`, `Nucleotides`, `DNAType`, `DNADirection`                                                                                 |
+| Directed template coordinates             | [`dir_idx.py`](../src/amplifyp/dir_idx.py)                                                                                         | `DirIdx`, `DirIdxDb`                                                                                                                      |
+| Scoring tables & biophysical parameters   | [`settings.py`](../src/amplifyp/settings.py)                                                                                       | `BasePairWeightsTbl`, `LengthWiseWeightTbl`, `ReplicationSettings`, `PrimerDimerSettings`, `TMSettings`                                   |
+| Replication origin evaluation             | [`origin.py`](../src/amplifyp/origin.py)                                                                                           | `ReplicationOrigin`, `calculate_origin_quality`, `Amplify4FwdOrigin`, `Amplify4RevOrigin`                                                 |
+| Template padding & sliding-window search  | [`repliconf.py`](../src/amplifyp/repliconf.py)                                                                                     | `Repliconf`, `OriginContextAlignment`                                                                                                     |
+| Amplicon synthesis & `Q`-score estimation | [`amplicon.py`](../src/amplifyp/amplicon.py)                                                                                       | `Amplicon`, `AmpliconGenerator`, `AmpliconQuality`, `AmpliconRanking`, `min_positive_q_score`, `sort_amplicons`                           |
+| Reaction orchestration                    | [`pcr.py`](../src/amplifyp/pcr.py)                                                                                                 | `PCR`, `PrimerBinding`                                                                                                                    |
+| Self-dimer & cross-dimer hybridisation    | [`dimer.py`](../src/amplifyp/dimer.py)                                                                                             | `PrimerDimer`, `DimerAlignment`, `PrimerDimerGenerator`, `calculate_dimer_stats`, `generate_primer_dimer`                                 |
+| Melting temperature (`Tm`) models         | [`melting.py`](../src/amplifyp/melting.py)                                                                                         | `calculate_tm`, `calculate_tm_range`, `calculate_tm_santalucia_1998_owczarzy_2008`, `calculate_tm_lander_amplify4`, `TmMethod`, `TmRange` |
+| 1D & 2D truncation primer design          | [`primer_designer_1d.py`](../src/amplifyp/primer_designer_1d.py), [`primer_designer_2d.py`](../src/amplifyp/primer_designer_2d.py) | `PrimerDesigner1D`, `PrimerDesigner2D`, `PrimerDimers2D`, `FilterMetric`                                                                  |
 
 ______________________________________________________________________
 
@@ -49,10 +49,16 @@ ______________________________________________________________________
 
 ### 1.1 Nucleotide Alphabets and Validation
 
-AmplifyP strips standard and escaped whitespace (`\n`, `\r`, `\t`, spaces) on
-construction whilst preserving character case for display (`DNA.seq`) and
-caching an uppercase representation (`DNA.seq_upper`) for case-insensitive
-equality, hashing, and scoring.
+AmplifyP strips standard ASCII/Unicode whitespace and escaped whitespace
+sequences (`\n`, `\r`, `\t`) via `clean_sequence()` on construction whilst
+preserving character case for display (`DNA.seq`) and caching an uppercase
+representation (`DNA.seq_upper`, aliasing `DNA.seq` directly when already
+uppercase) for case-insensitive equality, hashing, and scoring. `DNA` also
+lazily caches its uppercase ASCII bytes (`DNA.seq_upper_bytes`), complement
+string (`DNA.complement_seq`), and uppercase complement ASCII bytes
+(`DNA.comp_upper_bytes`), and constructs derived slices and concatenated
+products through internal validated fast paths (`_from_validated`,
+`concat_slices`) to avoid redundant validation.
 
 Valid characters are partitioned in `Nucleotides` according to their IUPAC
 ambiguity class:
@@ -86,13 +92,16 @@ ambiguity class:
 ### 1.2 Strand Directionality, Redundancy, and Base Composition
 
 - **Primer Orientation**: Every `Primer` enforces `DNAType.PRIMER` and
-  `DNADirection.FWD` (`5' → 3'`). Calling `.reverse()` or `.complement()` on a
-  `DNA` instance inverts its `DNADirection` (`FWD ↔ REV`); calling
+  `DNADirection.FWD` (`5' → 3'`), including across transforms such as
+  `.reverse()` and `.complement()`. On a `DNA` instance, calling `.reverse()` or
+  `.complement()` inverts its `DNADirection` (`FWD ↔ REV`), whilst calling
   `.reverse_complement()` applies both inversions and therefore preserves the
   original strand direction flag (`5' → 3'`).
-- **Primer Redundancy (`Primer.redundancy_fold`)**: For a degenerate primer of
-  length `L` with uppercase bases `b_0, b_1, ..., b_{L-1}`, the number of unique
-  oligonucleotide species in an equimolar synthesis pool is:
+- **Primer Redundancy (`Primer.redundancy_fold` &
+  `Primer.redundant_base_count`)**: For a degenerate primer of length `L` with
+  uppercase bases `b_0, b_1, ..., b_{L-1}`, `redundant_base_count` counts the
+  positions where `b_k ∉ {G, A, T, C}`, and `redundancy_fold` gives the number
+  of unique oligonucleotide species in an equimolar synthesis pool:
 
 ```math
 \text{Redundancy Fold} = \prod_{k=0}^{L-1} d(b_k), \qquad
@@ -104,11 +113,11 @@ d(b) = \begin{cases}
 \end{cases}
 ```
 
-- **GC and AT Ratios**: `DNA.count_cg()` counts `C`, `G`, and the strong 2-fold
-  code `S` (`C/G`), whilst `DNA.count_at()` counts `A`, `T`, and the weak 2-fold
-  code `W` (`A/T`). Other ambiguous codes (`M`, `R`, `Y`, `K`, `V`, `H`, `D`,
-  `B`, `N`) are excluded from both numerators because their hydrogen-bond class
-  is undetermined.
+- **GC and AT Ratios**: `DNA.count_cg()` (and `DNA.ratio_cg()`) counts `C`, `G`,
+  and the strong 2-fold code `S` (`C/G`), whilst `DNA.count_at()` (and
+  `DNA.ratio_at()`) counts `A`, `T`, and the weak 2-fold code `W` (`A/T`). Other
+  ambiguous codes (`M`, `R`, `Y`, `K`, `V`, `H`, `D`, `B`, `N`) are excluded
+  from both numerators because their hydrogen-bond class is undetermined.
 
 ______________________________________________________________________
 
@@ -126,8 +135,11 @@ straddle the arbitrary coordinate origin where base `N - 1` wraps back to base
 
 To discover both overhanging linear binding sites and origin-crossing circular
 binding sites in a single uniform scan without special-casing boundary slices,
-`Repliconf` constructs two pre-processed search strings of length `N + L`, where
-`N = len(template)` and `L = len(primer)`.
+`Repliconf` defines two padded search strands (materialised lazily as strings on
+`template_seq` when needed, or assembled directly as uppercase ASCII byte
+buffers during scanning), where `N = len(template)` and `L = len(primer)`
+(rejecting primers whose length changes under uppercase normalisation with a
+`ValueError`).
 
 ### 2.2 Pre-Processed Sense and Antisense Search Strands
 
@@ -138,17 +150,20 @@ and `L = len(P)` denote the primer length:
 1. **Linear (or Primer) Template**:
    - `template_seq[FWD] = ("-" * L) + T` — prepends `L` gap characters (`-`) to
      the `5'` end of the sense strand.
-   - `template_seq[REV] = comp(T + ("-" * L))` — appends `L` gap characters to
-     the `3'` end of the sense strand and takes the base-by-base complement
-     (yielding the antisense strand ordered `3' → 5'` from left to right).
+   - `template_seq[REV] = comp(T) + ("-" * L)` — appends `L` gap characters to
+     the `3'` end of the complemented sense strand (yielding the antisense
+     strand ordered `3' → 5'` from left to right).
+   - Both padded strands have length `N + L`, yielding `(N + L) - L + 1 = N + 1`
+     candidate window start indices `i ∈ {0, 1, ..., N}`.
 2. **Circular Template** (for `L > 0`):
-   - `template_seq[FWD] = T[-L:] + T` — wraps the last `L` bases of `T` onto the
-     `5'` end.
-   - `template_seq[REV] = comp(T + T[:L])` — wraps the first `L` bases of `T`
-     onto the `3'` end and takes the base-by-base complement.
-
-Both strings have length `N + L`, yielding `(N + L) - L + 1 = N + 1` candidate
-window start indices `i ∈ {0, 1, ..., N}`.
+   - `template_seq[FWD] = T[-L:] + T` — wraps the last `min(L, N)` bases of `T`
+     onto the `5'` end.
+   - `template_seq[REV] = comp(T) + comp(T)[:L]` — wraps the first `min(L, N)`
+     bases of `comp(T)` onto the `3'` end.
+   - Both padded strands have length `N + min(L, N)`: for normal primers
+     (`L ≤ N`), this equals `N + L` and yields `N + 1` candidate start indices
+     `i ∈ {0, 1, ..., N}` (if `L > N`, `range()` spans `max(0, 2N - L + 1)`
+     positions).
 
 ### 2.3 Unifying Forward and Reverse Search via `3' → 5'` Indexing
 
@@ -301,6 +316,8 @@ from `DEFAULT_RUN_WEIGHTS`, normalised against a single unbroken run of length
 Z = \frac{\sum_{g=1}^{G} r_{\ell_g - 1} \sum_{k \in R_g} S(p_k, t_k)}{r_{L - 1} \sum_{k=0}^{L-1} M(p_k)}
 ```
 
+(returning `0.0` if the denominator is zero).
+
 | Contiguous Run Length `ℓ` | 0-Based Key `ℓ - 1` | Run Weight `r_{ℓ - 1}` |
 | :-----------------------: | :-----------------: | ---------------------: |
 |             1             |          0          |                    100 |
@@ -334,8 +351,10 @@ P > c_P \quad \text{and} \quad Z > c_Z
 where the defaults are `c_P = 0.80` (`DEFAULT_PRIMABILITY_CUTOFF`) and
 `c_Z = 0.40` (`DEFAULT_STABILITY_CUTOFF`).
 
-Once accepted, primability and stability are combined into a single **origin
-quality** score `q` rescaled against the cutoff sum `C = c_P + c_Z`:
+Once accepted, primability and stability are combined by
+`calculate_origin_quality()` (exposed on `ReplicationOrigin.quality`) into a
+single **origin quality** score `q` rescaled against the cutoff sum
+`C = c_P + c_Z`:
 
 - **Standard Floating-Point Mode (`amplify4_compatibility_mode = False`,
   default)**:
@@ -372,47 +391,60 @@ For visual alignment rendering (`ReplicationOrigin.binding_strength_str`), let
 
 ### 3.5 Sliding-Window Search Optimisations
 
-Because `Repliconf.search()` executes `2(N + 1)` window evaluations of length
-`L`—and is invoked thousands of times during 1D/2D primer truncation sweeps—it
-includes five key optimisations:
+Because `Repliconf.search()` executes up to `2(N + 1)` window evaluations of
+length `L`—and is invoked repeatedly during multiplex PCR and 1D/2D primer
+truncation sweeps—it includes five key optimisations:
 
 1. **Precomputed ASCII Lookup Tables (`_get_scoring_tables`)**: An
-   `@lru_cache(maxsize=128)` helper keyed on the reversed primer sequence and an
-   immutable content snapshot of the replication settings (the scoring table
-   `cache_key()` values plus `primability_cutoff`) precomputes both denominators
-   (`prim_denom`, `stab_denom`) and a tuple of `L` 256-entry lookup tables
-   `score_lookup[k][ascii_code] = (m_k * S(p_k, b), S(p_k, b))` populated for
-   both uppercase and lowercase ASCII codes of `Nucleotides.TEMPLATE`. Keying
-   the settings by content rather than object identity lets separately
-   constructed but equal settings share cached tables.
-2. **Zero-Allocation Inner Byte Scan**: Each strand `template_seq[direction]` is
-   encoded once to an ASCII `bytes` buffer (`seq.encode("ascii")`), allowing the
-   inner loop to index `k_lookup[seq_bytes[seq_idx]]` directly by integer byte
-   value with `step = -1` (`FWD`) or `step = +1` (`REV`), avoiding per-window
-   string slicing, reversal allocations, case conversion, and dictionary
-   hashing.
-3. **First-Position Pre-Filter and Remaining-Weight Pruning**: The cached tables
-   also derive a 256-entry byte mask (`k0_mask`) of template bases whose
-   first-position (3') primability contribution `m_0 · S(p_0, b)` plus the
-   maximum obtainable remainder can still reach the primability requirement
-   `prim_req = primability_cutoff · prim_denom`. Candidate positions whose first
-   template base is masked out are skipped without running the full `L`-step
-   inner loop, and each window's accumulation aborts as soon as
-   `prim_num + rem_max[k] < prim_req` guarantees the cutoff cannot be met. The
-   mask is only applied when at most two of `A`, `C`, `G`, `T` are "good" at the
-   first position (so filtering stays selective), and a strand is skipped
-   entirely when no base can pass.
+   `@lru_cache(maxsize=128)` helper keyed on the reversed uppercase primer
+   sequence and an immutable content snapshot of the replication settings
+   (`_SettingsWrapper`, hashing the `cache_key()` values of `base_pair_scores`,
+   `match_weight`, and `run_weights`, plus `primability_cutoff`) precomputes
+   both denominators (`prim_denom`, `stab_denom`), a length-`L` `run_weights`
+   tuple, and `score_pairs` pairing each 256-entry lookup table
+   `k_lookup[ascii_code] = (m_k * S(p_k, b), S(p_k, b))` (populated for both
+   uppercase and lowercase ASCII codes of `Nucleotides.TEMPLATE`) with its
+   remaining-weight bound `rem_max[k]`. Keying settings by content rather than
+   object identity lets separately constructed but equal settings share cached
+   tables.
+2. **Lazy `template_seq` and Direct Byte-Buffer Scan**: `Repliconf.template_seq`
+   is a lazy `@cached_property` and is not allocated during `search()` or
+   `iter_search()`. Instead, `_get_template_bytes(direction)` builds the padded
+   uppercase ASCII `bytes` buffer directly from `DNA.seq_upper_bytes` and
+   `DNA.comp_upper_bytes` (cached once on `template` and shared across all
+   primers), allowing the inner loop to index `k_lookup[seq_bytes[seq_idx]]`
+   directly by integer byte value with `step = -1` (`FWD`) or `step = +1`
+   (`REV`), avoiding per-window string slicing, reversal allocations, case
+   conversion, and dictionary hashing.
+3. **C-Level First-Position Pre-Filter and Remaining-Weight Pruning**: From
+   `raw_req = primability_cutoff · prim_denom`, the cached tables derive a
+   conservative pruning threshold
+   `prim_req = raw_req - 1e-12 · |raw_req| - 1e-12` (so floating-point rounding
+   cannot prematurely prune borderline sites whilst the final acceptance test
+   `primability > prim_cutoff` remains exact) and a 256-byte translation table
+   `k0_mask` mapping template bytes whose `3'`-most contribution
+   `m_0 · S(p_0, b)` plus `rem_max[0]` reaches `prim_req` to `0x01` (and all
+   others to `0x00`). When `0x01` is absent from `k0_mask`, both strands are
+   skipped immediately; when at most two of `A`, `C`, `G`, `T` pass
+   (`good_acgt_count <= 2`), each chunk filters its anchor slice in C via
+   `bytes.translate(k0_mask)` and `bytes.find(b"\x01")`. Inside the inner loop,
+   `rem_max[k]` stores the suffix sum of maximum achievable per-position
+   primability scores over `Nucleotides.TEMPLATE` for positions `j > k`,
+   aborting a window as soon as `prim_num + rem_max[k] < prim_req`.
 4. **Inline Score Caching on `DirIdx`**: Accepted origins store their computed
    `primability` and `stability` directly inside frozen `@dataclass(slots=True)`
    `DirIdx` instances (with `compare=False` so coordinate equality and hashing
-   remain purely positional), avoiding redundant rescoring during amplicon
-   generation.
+   remain purely positional). During amplicon generation, `AmpliconGenerator`
+   passes these cached scores straight to `calculate_origin_quality()`—skipping
+   both `ReplicationOrigin` instantiation and `template_seq` materialisation—and
+   `Repliconf.origin()` likewise forwards them to avoid redundant rescoring.
 5. **Chunked Cooperative Execution (`iter_search`)**: The scan is exposed as
-   `iter_search(chunk_size=4096)`, which evaluates at most `chunk_size`
-   candidate positions per strand before yielding, so single-threaded callers
-   (such as a Flet event loop running in WebAssembly) can flush progress and
-   process cancellation requests between chunks. `search()` simply consumes the
-   iterator to completion.
+   `iter_search(chunk_size=4096)` (where `chunk_size` must be a positive
+   non-boolean integer), which evaluates at most `chunk_size` candidate
+   positions per strand before yielding, so single-threaded callers (such as a
+   Flet event loop running in WebAssembly) can flush progress and process
+   cancellation requests between chunks. `search()` simply consumes the iterator
+   to completion.
 
 ______________________________________________________________________
 
@@ -439,16 +471,22 @@ Given `start = DirIdx(FWD, i)` and `end = DirIdx(REV, j)` on template `T` of
 length `N`:
 
 1. **Direct (Non-Wrapping) Product (`i < j`, Linear or Circular Template)**:
-   - Valid on both `DNAType.LINEAR` and `DNAType.CIRCULAR`.
+   - Valid on both `DNAType.LINEAR` (or `DNAType.PRIMER`) and
+     `DNAType.CIRCULAR`.
    - Product sequence: `P_fwd + T[i : j] + rev_comp(P_rev)`, marked
      `circular = False`.
 2. **Origin-Wrapping Product (`i ≥ j` on `DNAType.CIRCULAR`)**:
-   - Valid only when `T.type == DNAType.CIRCULAR` (skipped on linear DNA because
-     divergent `3'` ends cannot amplify exponentially across free ends).
+   - Valid only when `T.type == DNAType.CIRCULAR` (skipped on non-circular
+     templates because divergent or abutting `3'` ends cannot amplify
+     exponentially across free ends).
    - Product sequence wraps across coordinate `0`:
      `P_fwd + T[i:] + T[:j] + rev_comp(P_rev)`, marked `circular = True`.
    - Note that when `i == j` on a circular template, synthesis traverses the
      entire plasmid circumference (`T[i:] + T[:i]`, internal length `N`).
+
+Both branches assemble the linear product via `DNA.concat_slices()` using the
+cached `Repliconf.rev_comp_primer` property, avoiding intermediate `DNA` slice
+allocations and re-validation.
 
 > [!NOTE]
 > The synthesised product always incorporates the exact primer sequences `P_fwd`
@@ -529,7 +567,7 @@ extend it (`5' → 3'`). Alignments where only the `5'` regions overlap—leavin
 unannealed `3'` single-stranded tails on both strands—cannot be extended by
 polymerase.
 
-Accordingly, AmplifyP (following Amplify 4) evaluates only **`3'`-anchored
+Accordingly, AmplifyP (following Amplify 4) evaluates only **`3'`-extendable
 antiparallel alignments**.
 
 ### 5.2 `3'`-Extendable Sliding Alignment (`calculate_dimer_stats`)
@@ -603,6 +641,15 @@ The optimal alignment selects `p*` maximising `D(p)`:
   - When `reorder = False` (used in `PrimerDesigner2D`), `p1` is retained as
     `primer_1` and `p2` as `primer_2` without swapping, whilst still evaluating
     all `max(n_1, n_2)` `3'`-extendable alignments symmetrically.
+- **ASCII Lookup Fast Path (`BasePairWeightsTbl.ascii_lut`)**: For ASCII inputs
+  (with `n_1 ≤ len(s_1)` and `n_2 ≤ len(s_2)`), both `calculate_dimer_stats()`
+  and `PrimerDimer.binding_strength_str` query a lazily built, cached
+  `256 × 256` immutable tuple table (`ascii_lut`, invalidated on mutation and
+  defaulting unknown characters to `0.0`). `calculate_dimer_stats()` pre-encodes
+  reversed `s_1` and `s_2` to ASCII `bytes` and evaluates the negative-`p`
+  (`range(start_pos, 0)`) and non-negative-`p` (`range(n_2)`) windows with
+  byte-slice `zip` loops; non-ASCII inputs fall back to character indexing on
+  `BasePairWeightsTbl` (treating missing keys as `0.0`).
 
 ### 5.3 Pairwise Primer Dimer Weight Matrix (`DEFAULT_PRIMER_DIMER_WEIGHTS`)
 
@@ -676,7 +723,9 @@ AmplifyP provides two oligonucleotide melting temperature models in
 flowchart TD
     Start["calculate_tm(primer, settings, method)"] --> CheckMethod{"method ==<br/>LANDER_AMPLIFY4?"}
     CheckMethod -- Yes --> Amp4["calculate_tm_lander_amplify4()<br/>5x5 Amplify 4 Matrix (G, A, T, C, N)"]
-    CheckMethod -- No --> CheckBases{"Length >= 2 and all<br/>bases in 15 IUPAC codes?"}
+    CheckMethod -- No --> CheckLen{"Length < 2?"}
+    CheckLen -- Yes --> Zero["Return 0.0"]
+    CheckLen -- No --> CheckBases{"All bases in 15 IUPAC codes<br/>and non-zero thermo terms?"}
     CheckBases -- No --> Fallback{"fallback_to_amplify4<br/>enabled?"}
     Fallback -- Yes --> Amp4
     Fallback -- No --> Err["Raise InsufficientThermodynamicDataError"]
@@ -692,16 +741,12 @@ flowchart TD
 `calculate_tm_santalucia_1998_owczarzy_2008()` computes duplex melting
 temperature using unified DNA nearest-neighbour parameters [3] combined with
 monovalent and divalent cation corrections [4]. For sequences of length `N < 2`,
-it returns `0.0`. It supports all 15 standard IUPAC primer codes (`A`, `C`, `G`,
-`T`, `M`, `R`, `W`, `S`, `Y`, `K`, `V`, `H`, `D`, `B`, `N`), raising
-`InsufficientThermodynamicDataError` only for non-IUPAC inputs or zero
-thermodynamic denominators.
-
-For degenerate primers, `calculate_tm_range()` additionally computes minimum,
-mean, and maximum `Tm` values (`TmRange`): concrete `ACGT` variants are
-enumerated exhaustively when the redundancy fold is at most `4,096`, and
-estimated above that cap using `O(L)` weakest/strongest-base dynamic-programming
-bounds (`ΔH° - T_ref ΔS°`).
+it returns `0.0` directly without falling back to Amplify 4. It supports all 15
+standard IUPAC primer codes (`A`, `C`, `G`, `T`, `M`, `R`, `W`, `S`, `Y`, `K`,
+`V`, `H`, `D`, `B`, `N`), raising `InsufficientThermodynamicDataError` only for
+non-IUPAC inputs or zero thermodynamic values/denominators.
+(`TMSettings.dnap_conc` is retained for configuration compatibility and is not
+used by either `Tm` model.)
 
 #### Step 1: Nearest-Neighbour Enthalpy (`ΔH°`) and Entropy (`ΔS°`) at `1 M Na⁺`
 
@@ -742,8 +787,9 @@ uniformly across the expanded `ACGT` possibilities):
 With gas constant `R = 1.987 cal/(K·mol)` and equimolar per-species
 oligonucleotide strand concentration
 `C_T = (dna_conc / redundancy_fold) × 10⁻⁹ M` (default total `dna_conc = 50 nM`;
-non-positive inputs fall back to `50 nM`), the baseline melting temperature in
-Kelvin at `1 M Na⁺` is:
+non-positive inputs fall back to `50 nM`, and `ln(redundancy_fold)` is summed in
+log space as `∑ ln d(b_k)` to avoid overflow on long degenerate primers), the
+baseline melting temperature in Kelvin at `1 M Na⁺` is:
 
 ```math
 T_{m,\text{1M}} = \frac{\Delta H^\circ}{\Delta S^\circ + R \ln(C_T / k_{\text{sym}})}
@@ -804,6 +850,38 @@ interpolation coefficients for `0.22 ≤ R_salt < 6.0`.)
 Finally, temperature is converted to degrees Celsius:
 `T_m (°C) = T_m (K) - 273.15`.
 
+#### Step 5: Degenerate Primer `Tm` Range (`calculate_tm_range`)
+
+For degenerate primers,
+`calculate_tm_range(primer, settings, method, fallback_to_amplify4, max_variants=4096)`
+returns a `TmRange(min_tm, mean_tm, max_tm, is_approximate, variant_count)`:
+
+- **Lander / Amplify 4 (or Amplify 4 Fallback)**: Returns a single point
+  estimate (`min_tm = mean_tm = max_tm`, `is_approximate = False`,
+  `variant_count = 1`).
+- **Short (`N < 2`) or Non-Degenerate (`ACGT` Only) Primers**: Short primers
+  return `0.0` with `is_approximate = False` (and `variant_count` equal to the
+  IUPAC product if valid, else `1`). Canonical `ACGT` primers run a single
+  SantaLucia/Owczarzy evaluation (`variant_count = 1`,
+  `is_approximate = False`).
+- **Exhaustive Enumeration (`variant_count ≤ max_variants`, default `4,096`)**:
+  Enumerates every concrete `ACGT` expansion via `itertools.product`, evaluates
+  each variant with `_calculate_tm_sl_owczarzy_core()` at the equimolar
+  per-species concentration (`dna_conc / variant_count`, including per-variant
+  self-complementarity checks), and returns the exact `min`, arithmetic `mean`,
+  and `max` (`is_approximate = False`).
+- **Dynamic-Programming Bounds (`variant_count > max_variants`)**: Computes
+  `mean_tm` via the IUPAC-averaged core, sets reference temperature
+  `T_ref = max(200.0, mean_tm + 273.15)` K, and runs `O(L)` dynamic programming
+  (`_select_dp_sequence()`) over the IUPAC choices at each position to select
+  the canonical sequence maximising standard free energy
+  `ΔG°(T_ref) = ΔH° - T_ref ΔS°` (weakest-binding) and the canonical sequence
+  minimising `ΔG°(T_ref)` (strongest-binding), accounting for both terminal
+  initiation terms and adjacent dinucleotide steps. Evaluating both concrete
+  sequences at equimolar per-species concentration yields `weakest_tm` and
+  `strongest_tm`, returning `min_tm = min(weakest_tm, mean_tm)`, `mean_tm`, and
+  `max_tm = max(strongest_tm, mean_tm)` with `is_approximate = True`.
+
 ### 6.2 Legacy Lander / Amplify 4 Model
 
 `calculate_tm_lander_amplify4()` is a faithful port of `Primer.calcTm` from
@@ -831,8 +909,9 @@ customisable `5 × 5` matrices defined over `G`, `A`, `T`, `C`, `N`:
 |                 `y = N`                  |     173 |     239 |     169 |     208 |     215 |
 
 With initiation entropy offset `108.0`, scaling factor `-0.1`, strand
-concentration `c_dna` in `nM` (default `50.0`), and monovalent salt `c_mono` in
-`mM` (default `50.0`):
+concentration `c_dna` in `nM` (default `50.0`; non-positive values fall back to
+`50.0`), and monovalent salt `c_mono` in `mM` (default `50.0`; non-positive
+values fall back to `50.0`):
 
 ```math
 \Delta H_{\text{amp4}} = -0.1 \sum_{i=0}^{N-2} H_{\text{tbl}}(s_{i+1}, s_i), \qquad
@@ -840,7 +919,7 @@ concentration `c_dna` in `nM` (default `50.0`), and monovalent salt `c_mono` in
 ```
 
 ```math
-T_m (^\circ\text{C}) = \frac{1000 \cdot \Delta H_{\text{amp4}}}{\Delta S_{\text{amp4}} + 1.987 \ln(c_{\text{dna}} / 4 \times 10^9)}
+T_m (^\circ\text{C}) = \frac{1000 \cdot \Delta H_{\text{amp4}}}{\Delta S_{\text{amp4}} + 1.987 \ln\!\left(\dfrac{c_{\text{dna}}}{4 \times 10^9}\right)}
 - 273.15 + 16.6 \log_{10}\!\left(\frac{c_{\text{mono}}}{1000}\right)
 ```
 
@@ -882,20 +961,30 @@ Given an input `DNA` sequence of length `L_0` and target minimum length
 primers `P_0, P_1, ..., P_{K-1}` (using `mode = DNADirection.FWD` by default, or
 `DNADirection.REV` if requested):
 
-1. **Self-Dimer Evaluation**: Computes `d_s = generate_primer_dimer(P_s, P_s)`
-   for each candidate `P_s`.
-2. **Optional Template Specificity Check**: When `template` is supplied, runs
-   `Repliconf(template, P_s, replication_settings).search()` and records total
-   binding sites across both strands:
-   `origin_count = len(origin_db.fwd) + len(origin_db.rev)`.
-3. **Upper-Bound Filtering**: Retains candidates satisfying all configured
-   non-strict upper bounds (`≤`):
+1. **Self-Dimer Evaluation and Early Dimer Pruning**: Computes
+   `d_s = generator.generate_primer_dimer(P_s, P_s)` for each candidate `P_s`
+   and immediately checks the configured non-strict upper bounds (`≤`):
+
    - `d_s.quality ≤ threshold` (if `threshold` is set),
-   - `d_s.overlap ≤ max_overlap` (if `max_overlap` is set),
-   - `origin_count ≤ max_origin_count` (if `max_origin_count` is set).
-4. **Optimal Step Selection (`best_score`)**: Returns `(step_idx, quality)`
-   minimising self-dimer `quality` (ties preserve the earliest step, i.e. the
-   longest primer).
+   - `d_s.overlap ≤ max_overlap` (if `max_overlap` is set).
+
+   Candidates failing either dimer bound are discarded immediately, skipping any
+   template origin scan.
+
+2. **Optional Chunked Template Specificity Check**: For surviving candidates
+   when `template` is supplied, runs
+   `Repliconf(template, P_s, replication_settings).iter_search()` (yielding and
+   polling `cancel_event` after each search chunk) and computes total binding
+   sites across both strands:
+   `origin_count = len(origin_db.fwd) + len(origin_db.rev)`. Candidates are
+   retained only if `max_origin_count` is `None` or
+   `origin_count ≤ max_origin_count` (`max_origin_count` requires `template` to
+   be provided and must be non-negative).
+
+3. **Optimal Step Selection (`best_score`)**: Returns `(step_idx, quality)`
+   minimising self-dimer `quality` among retained candidates (ties preserve the
+   earliest retained step, i.e. the longest primer; raises `RuntimeError` if no
+   candidates are retained).
 
 ### 7.3 2D Pairwise Primer Truncation (`PrimerDesigner2D`)
 
@@ -904,19 +993,54 @@ reverse candidate `rev_dna` (length `L_r`, minimum `rev_min_length`),
 `PrimerDesigner2D` generates `K_f = L_f - fwd_min_length + 1` forward
 truncations via `DNADirection.FWD` (`3'` trimming) and
 `K_r = L_r - rev_min_length + 1` reverse truncations via `DNADirection.REV`
-(`5'` trimming), evaluating the `K_f × K_r` Cartesian grid of `(P_f, P_r)`
-pairs:
+(`5'` trimming), evaluating the `K_f × K_r` Cartesian grid of `(P_f, P_r)` pairs
+using per-primer caching and short-circuit pruning:
 
-1. **Early Template Amplicon Pruning**: When `template` is supplied,
-   `AmpliconGenerator` predicts amplicons for `(P_f, P_r)` *before* running
-   dimer alignments (adding a single `Repliconf` if `P_f` and `P_r` have
-   identical sequences to avoid `DuplicateRepliconfError`). Any pair producing
-   **zero amplicons** (`amplicon_count < 1`) or exceeding `max_amplicon_count`
-   (`amplicon_count > max_amplicon_count`) is immediately discarded without
-   computing its four dimer alignments.
+1. **Per-Primer Self-Dimer Caching and `FilterMetric.MAX` Early Pruning**:
 
-2. **Four Dimer Alignments (`PrimerDimers2D`)**: Each surviving pair evaluates
-   four ordered calls to `generate_primer_dimer(..., reorder=False)`:
+   - Forward self-dimer `d_ff = generate_primer_dimer(P_f, P_f, reorder=False)`
+     is evaluated once per forward truncation (`K_f` calls total). Under
+     `FilterMetric.MAX` (default), if `d_ff` alone exceeds `threshold` or
+     `max_overlap`, both the forward template scan and the entire row of `K_r`
+     reverse pairings are skipped (whilst still advancing `done` progress and
+     polling `cancel_event`).
+   - Reverse self-dimer `d_rr = generate_primer_dimer(P_r, P_r, reorder=False)`
+     is computed lazily and cached in `rev_dimer_cache` at most once per reverse
+     truncation (`≤ K_r` calls total). Under `FilterMetric.MAX`, any failing
+     `d_rr` skips its template scan and both cross-dimer evaluations on every
+     subsequent row.
+
+2. **Cached Template Origin Scans and Combinatorial Amplicon Pruning**: When
+   `template` is supplied, `PrimerDesigner2D` does **not** instantiate
+   `AmpliconGenerator` or assemble product sequences. Instead, it scans each
+   unique uppercase primer sequence lazily via `Repliconf.iter_search()` and
+   caches `(F_P, R_P, C_self(P))` in `origin_cache` (at most `K_f + K_r`
+   template scans total instead of `2 · K_f · K_r`), where `F_P` and `R_P` are
+   the sorted forward and reverse origin index lists and `C_self(P)` is the
+   single-primer amplicon count:
+
+   - On **circular** templates: `C_self(P) = |F_P| · |R_P|`.
+   - On **linear** (or primer) templates:
+     `C_self(P) = |{(s, e) ∈ F_P × R_P : s < e}|`, computed in
+     `O(|F_P| + |R_P|)` time via a linear two-pointer sweep
+     (`_count_linear_amplicons`).
+
+   For each surviving pair `(P_f, P_r)`:
+
+   - If `P_f.seq_upper == P_r.seq_upper`: `amplicon_count = C_self(P_f)`
+     (deduplicating identical primers).
+   - Otherwise on a **circular** template:
+     `amplicon_count = (|F_f| + |F_r|) · (|R_f| + |R_r|)`.
+   - Otherwise on a **linear** template:
+     `amplicon_count = C_self(P_f) + C_self(P_r) + count_linear(F_f, R_r) + count_linear(F_r, R_f)`.
+
+   Any pair producing **zero amplicons** (`amplicon_count < 1`) or exceeding
+   `max_amplicon_count` (`amplicon_count > max_amplicon_count`) is immediately
+   discarded before computing the two cross-dimers `d_fr` and `d_rf`.
+
+3. **Four Dimer Alignments (`PrimerDimers2D`)**: Each surviving pair evaluates
+   four ordered calls to `generate_primer_dimer(..., reorder=False)` (reusing
+   the cached `d_ff` and `d_rr` self-dimers and computing the two cross-dimers):
 
    - `fwd_fwd`: forward self-dimer (`P_f` vs `P_f`),
    - `rev_rev`: reverse self-dimer (`P_r` vs `P_r`),
@@ -932,7 +1056,7 @@ pairs:
    different results due to floating-point summation rounding when primer order
    is reversed, and custom asymmetric weights preserve distinct evaluations.
 
-3. **Aggregate Metric (`FilterMetric`) and Filtering**:
+4. **Aggregate Metric (`FilterMetric`) and Filtering**:
 
    - `FilterMetric.MAX` (default, worst-case bottleneck):
 
@@ -940,6 +1064,11 @@ pairs:
      Q_{\text{step}} = \max(q_{ff},\, q_{rr},\, q_{fr},\, q_{rf}), \qquad
      O_{\text{step}} = \max(\omega_{ff},\, \omega_{rr},\, \omega_{fr},\, \omega_{rf})
      ```
+
+     Under `MAX`, each of `d_ff`, `d_rr`, `d_fr`, and `d_rf` is checked against
+     `threshold` and `max_overlap` as soon as it is computed (skipping `d_rf` if
+     `d_fr` fails), which is mathematically identical to checking `Q_step` and
+     `O_step` after all four alignments.
 
    - `FilterMetric.MEAN` (arithmetic mean across all four interactions):
 
@@ -950,11 +1079,13 @@ pairs:
 
    Pairs exceeding `threshold` (`Q_step > threshold`) or `max_overlap`
    (`O_step > max_overlap`) are excluded, and `best_score` identifies the
-   retained pair with the lowest `Q_step`.
+   retained pair with the lowest `Q_step` (preserving the earliest retained pair
+   on ties).
 
-4. **Cooperative Cancellation & Progress Reporting**: Both `PrimerDesigner1D`
+5. **Cooperative Cancellation & Progress Reporting**: Both `PrimerDesigner1D`
    and `PrimerDesigner2D` poll an optional `threading.Event` (`cancel_event`)
-   before each step—retaining already-evaluated candidates and setting
+   before each step and after every `Repliconf.iter_search()` chunk during
+   template scans—retaining already-evaluated candidates and setting
    `aborted = True` if cancelled—and invoke `on_progress(done, total)` after
    each candidate or pair.
 
@@ -965,22 +1096,23 @@ accepting the same arguments as the synchronous constructor plus
 `yield_interval` (default `0.02` s). It builds the instance, then drives the
 identical `_iter_analyse(...)` step generator through the shared
 `amplifyp._async_helpers.run_cooperative_analysis` loop. After an initial yield
-before starting work (unless already cancelled), the helper checks elapsed time
-at each step boundary while `done < total`—including during chunked template
-origin searches—and yields control back to the running asyncio event loop (via a
-minimal `0.001` s sleep) only when at least `yield_interval` seconds have
-elapsed since the previous yield. Because yields occur only at step boundaries,
-a single step taking longer than `yield_interval` delays the next yield, so
-callers must not treat `yield_interval` as an upper bound on event-loop
-responsiveness; the final step (`done == total`) also does not yield. Even so,
-yielding at step boundaries lets single-threaded runtimes such as
+before starting work (unless already cancelled), the helper checks elapsed
+monotonic time at each step boundary while `done < total`—including during
+chunked template origin searches—and yields control back to the running asyncio
+event loop (via a minimal `0.001` s sleep) only when at least `yield_interval`
+seconds have elapsed since the previous yield. Because yields occur only at step
+boundaries, a single step taking longer than `yield_interval` delays the next
+yield, so callers must not treat `yield_interval` as an upper bound on
+event-loop responsiveness; the final step (`done == total`) also does not yield.
+Even so, yielding at step boundaries lets single-threaded runtimes such as
 Pyodide/WebAssembly flush UI progress and service `cancel_event` without
 spawning an OS thread. The returned instance is a fully completed (or aborted)
 designer, indistinguishable from a synchronously constructed one.
-`yield_interval` must be finite and non-negative, otherwise a `ValueError` is
-raised. The GUI runs designer analyses in a worker thread on desktop/server
-runtimes and via `create_async` on the Flet event loop in the (single-threaded)
-web build.
+`yield_interval` must be a non-boolean finite, non-negative number, otherwise a
+`ValueError` is raised. The GUI runs designer analyses in a background daemon
+thread on desktop/server runtimes (falling back to the event loop if thread
+creation raises `RuntimeError`) and via `create_async` on the Flet event loop in
+the (single-threaded) web build.
 
 ______________________________________________________________________
 
@@ -988,19 +1120,21 @@ ______________________________________________________________________
 
 Let `N` be the template length, `M` the number of primers, `L` the maximum
 primer length, `F` and `R` the total forward and reverse origins found across
-all primers (`O_tot = F + R` for a single primer), `A` the number of predicted
-amplicons of mean length `L_amp`, `D` the number of retained primer dimers, and
-`K_f`, `K_r` the number of 1D/2D truncation steps:
+all primers (`O_tot = F + R` for a single primer, `O_p` the maximum per-primer
+origin count), `A` the number of predicted amplicons of mean length `L_amp`, `D`
+the number of retained primer dimers, `V` the IUPAC redundancy fold of a primer,
+and `K_f`, `K_r` the number of 1D/2D truncation steps:
 
-| Operation                                 | Time Complexity                                          | Auxiliary Space Complexity | Key Optimisation                                                                                       |
-| :---------------------------------------- | :------------------------------------------------------- | :------------------------- | :----------------------------------------------------------------------------------------------------- |
-| `Repliconf.search()` (1 primer)           | `O(N · L)`                                               | `O(N + L + O_tot)`         | `lru_cache` `L × 256` lookup table, ASCII `bytes` inner scan, 3' pre-filter + remaining-weight pruning |
-| `PCR.predict_amplicons()` (`M` primers)   | `O(M · N · L + F · R · L_amp)`                           | `O(M · N + A · L_amp)`     | Cached `primability` / `stability` scores on `DirIdx` slots                                            |
-| `calculate_dimer_stats()` (1 primer pair) | `O(L²)`                                                  | `O(1)`                     | `O(1)` ASCII matrix indexing in `BasePairWeightsTbl`                                                   |
-| `PrimerDimerGenerator.analyse_primers()`  | `O(M² · L² + D log D)`                                   | `O(M² + D)`                | Memoisation by `(s_1, s_2)` uppercase sequence pairs                                                   |
-| `calculate_tm()` (either model)           | `O(L)`                                                   | `O(1)`                     | Pre-keyed dinucleotide tuple table `_NN_THERMO_DATA_TUPLE`                                             |
-| `PrimerDesigner1D` (`K_f` steps)          | `O(K_f · L²)` (or `O(K_f · (L² + N · L))` with template) | `O(K_f)`                   | Reuses `lru_cache` tables and supports cooperative cancellation                                        |
-| `PrimerDesigner2D` (`K_f × K_r` grid)     | `O(K_f · K_r · L²)` (plus template search when enabled)  | `O(K_f · K_r)`             | Early pruning skips 4 dimer scans when `amplicon_count == 0`                                           |
+| Operation                                 | Time Complexity                                                                    | Auxiliary Space Complexity                                   | Key Optimisation                                                                                                                 |
+| :---------------------------------------- | :--------------------------------------------------------------------------------- | :----------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
+| `Repliconf.search()` (1 primer)           | `O(N · L)`                                                                         | `O(N + L + O_tot)`                                           | `lru_cache` `L × 256` lookup table, lazy `template_seq` byte scan, C-level `translate`/`find` 3' pre-filter & suffix-max pruning |
+| `PCR.predict_amplicons()` (`M` primers)   | `O(M · N · L + F · R + A · L_amp)`                                                 | `O(N + M · L + F + R + A · L_amp)`                           | Shared cached template bytes, inline `DirIdx` score caching (no `template_seq` build), `DNA.concat_slices()`                     |
+| `calculate_dimer_stats()` (1 primer pair) | `O(L²)`                                                                            | `O(L)` (ASCII fast path) / `O(1)` (fallback)                 | Cached `256 × 256` `BasePairWeightsTbl.ascii_lut` with pre-encoded `bytes` inner `zip` scan                                      |
+| `PrimerDimerGenerator.analyse_primers()`  | `O(M² · L² + D log D)`                                                             | `O(M² + D)`                                                  | Memoisation by `(s_1, s_2)` uppercase sequence pairs                                                                             |
+| `calculate_tm()` (either model)           | `O(L)`                                                                             | `O(L)` (canonical symmetry check) / `O(1)` (Lander/Amplify4) | Pre-keyed dinucleotide tables `_NN_THERMO_DATA_TUPLE` & `_IUPAC_NN_THERMO_DATA_TUPLE`                                            |
+| `calculate_tm_range()` (SantaLucia/Owcz.) | `O(V · L)` (`V ≤ 4096`) / `O(L)` (`V > 4096`)                                      | `O(V + L)` (`V ≤ 4096`) / `O(L)` (`V > 4096`)                | Exact variant enumeration up to `4,096`; `O(L)` free-energy dynamic-programming bounds above the cap                             |
+| `PrimerDesigner1D` (`K_f` steps)          | `O(K_f · L²)` (or `O(K_f · (L² + N · L))` with template)                           | `O(K_f + N + L)`                                             | Early self-dimer pruning skips `Repliconf` scan on failed candidates; chunked `iter_search()` cancellation                       |
+| `PrimerDesigner2D` (`K_f × K_r` grid)     | `O(K_f · K_r · L²)` (or `O((K_f + K_r) · N · L + K_f · K_r · (L² + O_p))` w/ tpl.) | `O(K_f · K_r)` (plus `O(N + (K_f + K_r) · O_p)` w/ template) | Per-primer `origin_cache` (`≤ K_f + K_r` scans) & `rev_dimer_cache`, `O(1)`/two-pointer amplicon counting, `MAX` short-circuit   |
 
 ______________________________________________________________________
 
