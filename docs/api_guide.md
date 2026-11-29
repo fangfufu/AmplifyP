@@ -519,7 +519,7 @@ yaml_text = serialise_state(ProjectState(input=reaction).to_dict())
 ```
 
 The `ReactionInput` primer list is stored as a list of
-`{"name", "seq", "active"}` dictionaries and can be mutated in place:
+`{"name", "seq", "active"}` dictionaries. Change the list only through the methods below. `add_primer()` replaces the `primers` list object for each non-empty sequence, so read `reaction.primers` again after the call:
 
 - `add_primer(name, seq, *, active=True) -> tuple[bool, str]` adds or activates
   a primer entry. Empty placeholder rows (entries with neither a name nor a
