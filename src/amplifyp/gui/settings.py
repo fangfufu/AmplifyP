@@ -104,6 +104,8 @@ class GUISettings:
             "tm_colour_scheme": "None",
             "designer_2d_colour_scheme": "Blue-Orange",
             "designer_2d_show_rev_fwd": False,
+            "designer_2d_show_tm": True,
+            "designer_2d_show_pct_at": False,
             "log_level_amplifyp": "INFO",
             "log_level_flet": "INFO",
             "log_console_enabled": True,

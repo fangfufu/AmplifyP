@@ -64,12 +64,28 @@ class Designer2DTile(ft.ExpansionTile):  # type: ignore[misc]
         )
         self.show_rev_fwd_checkbox.expand = True
 
+        self.show_tm_checkbox = BorderedCheckbox(
+            label="Show melting temperature (Tm) on cards",
+            value=self.settings.get("designer_2d_show_tm", True),
+            on_change=self.on_change_handler,
+        )
+        self.show_tm_checkbox.expand = True
+
+        self.show_pct_at_checkbox = BorderedCheckbox(
+            label="Show % AT on cards",
+            value=self.settings.get("designer_2d_show_pct_at", False),
+            on_change=self.on_change_handler,
+        )
+        self.show_pct_at_checkbox.expand = True
+
         self.settings_map["designer_2d_colour_scheme"] = (
             self.set_designer_2d_colour_scheme
         )
         self.settings_map["designer_2d_show_rev_fwd"] = (
             self.show_rev_fwd_checkbox
         )
+        self.settings_map["designer_2d_show_tm"] = self.show_tm_checkbox
+        self.settings_map["designer_2d_show_pct_at"] = self.show_pct_at_checkbox
 
         super().__init__(
             title=ft.Text(
@@ -92,6 +108,13 @@ class Designer2DTile(ft.ExpansionTile):  # type: ignore[misc]
                                             ],
                                             spacing=15,
                                         ),
+                                        ft.Row(
+                                            [
+                                                self.show_tm_checkbox,
+                                                self.show_pct_at_checkbox,
+                                            ],
+                                            spacing=15,
+                                        ),
                                     ],
                                     spacing=15,
                                     horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -111,3 +134,13 @@ class Designer2DTile(ft.ExpansionTile):  # type: ignore[misc]
     def set_designer_2d_show_rev_fwd(self) -> BorderedCheckbox:
         """Get the show reverse-forward cross-dimer checkbox."""
         return self.show_rev_fwd_checkbox
+
+    @property
+    def set_designer_2d_show_tm(self) -> BorderedCheckbox:
+        """Get the show melting temperature checkbox."""
+        return self.show_tm_checkbox
+
+    @property
+    def set_designer_2d_show_pct_at(self) -> BorderedCheckbox:
+        """Get the show % AT checkbox."""
+        return self.show_pct_at_checkbox

@@ -256,6 +256,16 @@ class SettingsView(ft.ListView):  # type: ignore[misc]
         return self.designer_2d_tile.set_designer_2d_show_rev_fwd
 
     @property
+    def set_designer_2d_show_tm(self) -> BorderedCheckbox:
+        """Get the 2D Designer show melting temperature checkbox."""
+        return self.designer_2d_tile.set_designer_2d_show_tm
+
+    @property
+    def set_designer_2d_show_pct_at(self) -> BorderedCheckbox:
+        """Get the 2D Designer show % AT checkbox."""
+        return self.designer_2d_tile.set_designer_2d_show_pct_at
+
+    @property
     def set_version_checking_frequency(self) -> ft.Dropdown:
         """Get the version checking frequency dropdown."""
         return self.general_tile.set_version_checking_frequency

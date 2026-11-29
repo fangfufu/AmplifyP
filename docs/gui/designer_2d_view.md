@@ -195,8 +195,10 @@ list:
     - **Melting Temperature ($T_m$)**: `Tm: {value:.1f}°C` (displaying the
       maximum variant $T_m$ and min–max range for degenerate IUPAC primers)
       calculated using configured thermodynamic settings (shown as `Tm: N/A`
-      when it cannot be calculated).
-    - **% AT Content**: `% AT: {percentage:.1f}%`.
+      when it cannot be calculated). Shown only when the **Show melting
+      temperature (Tm) on cards** setting is enabled (default on).
+    - **% AT Content**: `% AT: {percentage:.1f}%`. Shown only when the **Show %
+      AT on cards** setting is enabled (default off).
   - **Dimer Alignment Subcontainers**: Rendered in distinct bordered boxes for
     each evaluated dimer alignment:
     1. **Forward Self-Dimer (Fwd-Fwd)**

@@ -30,6 +30,13 @@ if TYPE_CHECKING:
     from amplifyp.gui.settings import GUISettings
 
 
+def is_setting_enabled(val: object) -> bool:
+    """Coerce bool or string setting values to a boolean."""
+    if isinstance(val, str):
+        return val.lower() not in ("false", "0", "no", "")
+    return bool(val)
+
+
 def create_badge(
     text: str,
     bg_colour: str | None = None,
@@ -158,6 +165,8 @@ def build_primer_summary_row(
     settings: GUISettings,
     font_size_small: int = 12,
     on_send_to_input: Callable[[], None] | None = None,
+    show_tm: bool | None = None,
+    show_pct_at: bool | None = None,
 ) -> ft.Column:
     """Build a primer sequence display row with copy button and property badges.
 
@@ -168,6 +177,10 @@ def build_primer_summary_row(
         font_size_small: Font size for small text and badges.
         on_send_to_input: Optional callback to send this primer to the Input
             primer list.
+        show_tm: Whether to display the Tm badge. Defaults to the
+            ``designer_2d_show_tm`` setting when ``None``.
+        show_pct_at: Whether to display the % AT badge. Defaults to the
+            ``designer_2d_show_pct_at`` setting when ``None``.
 
     Returns:
         Flet Column containing property badges, read-only sequence field, and
@@ -175,6 +188,35 @@ def build_primer_summary_row(
     """
     tm_text, pct_at_text = format_primer_properties(primer, settings)
     font_family = str(settings.get("font_family", "Roboto Mono"))
+
+    show_tm_enabled = (
+        is_setting_enabled(settings.get("designer_2d_show_tm", True))
+        if show_tm is None
+        else show_tm
+    )
+    show_pct_at_enabled = (
+        is_setting_enabled(settings.get("designer_2d_show_pct_at", False))
+        if show_pct_at is None
+        else show_pct_at
+    )
+
+    badge_controls: list[ft.Control] = []
+    if show_tm_enabled:
+        badge_controls.append(
+            create_badge(
+                tm_text,
+                font_size=font_size_small,
+                padding=ft.Padding(6, 3, 6, 3),
+            )
+        )
+    if show_pct_at_enabled:
+        badge_controls.append(
+            create_badge(
+                pct_at_text,
+                font_size=font_size_small,
+                padding=ft.Padding(6, 3, 6, 3),
+            )
+        )
 
     seq_field = ft.TextField(
         value=primer.seq,
@@ -205,18 +247,7 @@ def build_primer_summary_row(
                         size=font_size_small,
                     ),
                     ft.Row(
-                        [
-                            create_badge(
-                                tm_text,
-                                font_size=font_size_small,
-                                padding=ft.Padding(6, 3, 6, 3),
-                            ),
-                            create_badge(
-                                pct_at_text,
-                                font_size=font_size_small,
-                                padding=ft.Padding(6, 3, 6, 3),
-                            ),
-                        ],
+                        badge_controls,
                         spacing=8,
                     ),
                 ],

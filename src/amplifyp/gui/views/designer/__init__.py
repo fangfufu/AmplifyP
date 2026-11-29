@@ -19,6 +19,7 @@ from .designer_card_helpers import (
     build_primer_summary_row,
     create_badge,
     format_primer_properties,
+    is_setting_enabled,
 )
 from .designer_form_base import (
     BaseDesignerForm,
@@ -35,4 +36,5 @@ __all__ = [
     "create_badge",
     "create_field_container",
     "format_primer_properties",
+    "is_setting_enabled",
 ]

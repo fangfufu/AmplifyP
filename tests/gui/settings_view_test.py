@@ -84,6 +84,8 @@ def test_settings_view_properties_and_methods() -> None:
     assert view.set_tm_colour_scheme is not None
     assert view.set_designer_2d_colour_scheme is not None
     assert view.set_designer_2d_show_rev_fwd is not None
+    assert view.set_designer_2d_show_tm is not None
+    assert view.set_designer_2d_show_pct_at is not None
     assert view.set_version_checking_frequency is not None
     assert view.set_version_checking_frequency.value == "Once per Day"
     assert settings["version_checking_frequency"] == "Once per Day"
@@ -107,6 +109,8 @@ def test_settings_view_properties_and_methods() -> None:
     # 4. _on_reset_handler
     settings["designer_1d_show_tm"] = False
     settings["designer_1d_show_pct_at"] = True
+    settings["designer_2d_show_tm"] = False
+    settings["designer_2d_show_pct_at"] = True
     settings["pcr_amplicon_ranking"] = "Quality score"
     settings["pcr_relative_q_score"] = False
     settings["pcr_primer_label_orientation"] = "Vertical"
@@ -114,11 +118,15 @@ def test_settings_view_properties_and_methods() -> None:
     assert mock_on_reset.called
     assert settings["designer_1d_show_tm"] is True
     assert settings["designer_1d_show_pct_at"] is False
+    assert settings["designer_2d_show_tm"] is True
+    assert settings["designer_2d_show_pct_at"] is False
     assert settings["pcr_amplicon_ranking"] == "Position, then length"
     assert settings["pcr_relative_q_score"] is True
     assert settings["pcr_primer_label_orientation"] == "Horizontal"
     assert view.set_designer_1d_show_tm.value is True
     assert view.set_designer_1d_show_pct_at.value is False
+    assert view.set_designer_2d_show_tm.value is True
+    assert view.set_designer_2d_show_pct_at.value is False
     assert view.set_pcr_amplicon_ranking.value == "Position, then length"
     assert view.set_pcr_relative_q_score.value is True
     assert view.set_pcr_primer_label_orientation.value == "Horizontal"

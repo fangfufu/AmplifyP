@@ -477,6 +477,22 @@ def test_designer_2d_tile_in_settings_view() -> None:
 
     assert settings["designer_2d_show_rev_fwd"] is True
 
+    assert settings_view.set_designer_2d_show_tm is not None
+    assert settings_view.set_designer_2d_show_tm.value is True
+    settings_view.set_designer_2d_show_tm.value = False
+    mock_event_tm = MagicMock()
+    mock_event_tm.control = settings_view.set_designer_2d_show_tm
+    settings_view._on_change_handler(mock_event_tm)
+    assert settings["designer_2d_show_tm"] is False
+
+    assert settings_view.set_designer_2d_show_pct_at is not None
+    assert settings_view.set_designer_2d_show_pct_at.value is False
+    settings_view.set_designer_2d_show_pct_at.value = True
+    mock_event_at = MagicMock()
+    mock_event_at.control = settings_view.set_designer_2d_show_pct_at
+    settings_view._on_change_handler(mock_event_at)
+    assert settings["designer_2d_show_pct_at"] is True
+
 
 def test_designer_2d_view_save_and_load_parameters() -> None:
     """Test saving and loading 2D primer designer parameters."""
@@ -1728,6 +1744,30 @@ def test_designer_2d_view_update_ui_refreshes_theme_and_cards() -> None:
         )
         assert seq_field.text_style is not None
         assert seq_field.text_style.font_family == "Consolas"
+
+        # Toggle Tm off and % AT on via settings and refresh via update_ui()
+        settings["designer_2d_show_tm"] = False
+        settings["designer_2d_show_pct_at"] = True
+        view.update_ui()
+        toggled_fwd_badges = (
+            card.primer_info_section.content.controls[0]
+            .controls[0]
+            .controls[1]
+            .controls
+        )
+        assert len(toggled_fwd_badges) == 1
+        assert "% AT:" in toggled_fwd_badges[0].content.value
+
+        # Turn both off
+        settings["designer_2d_show_pct_at"] = False
+        view.update_ui()
+        empty_fwd_badges = (
+            card.primer_info_section.content.controls[0]
+            .controls[0]
+            .controls[1]
+            .controls
+        )
+        assert len(empty_fwd_badges) == 0
 
         first_diag = (
             card.dimer_subcontainers.controls[0]
