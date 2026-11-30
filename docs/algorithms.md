@@ -4,8 +4,8 @@ This document presents the abstract mathematical models, biophysical
 assumptions, scoring matrices, optimisation objectives, and asymptotic
 complexity behind **AmplifyP**. It is written independently of software
 architecture and language-level details; for Python module mappings, data
-structures, lookup-table optimisations, cooperative execution, and
-implementation space trade-offs, see the
+structures, lookup-table optimisations, cooperative execution, and implemented
+complexity, see the
 [Algorithms Implementation Guide](algorithms_implementation.md).
 
 AmplifyP builds upon and extends William Engels's **Amplify 4** [1, 2],
@@ -936,9 +936,10 @@ truncation steps:
 | 1D primer truncation ($`K_f`$ steps)           | $`O(K_f L^2)`$ (no template) / $`O(K_f(L^2 + N L))`$ (with template)                           | $`O(K_f)`$ (plus $`O(N + L)`$ with template)                   | Self-dimer evaluation per truncation step, plus optional template origin count                                         |
 | 2D primer truncation ($`K_f \times K_r`$ grid) | $`O(K_f K_r L^2)`$ (no template) / $`O((K_f + K_r) N L + K_f K_r(L^2 + O_p))`$ (with template) | $`O(K_f K_r)`$ (plus $`O(N + (K_f + K_r) O_p)`$ with template) | At most $`K_f + K_r`$ origin scans, $`O(1)`$ circular or $`O(O_p)`$ two-pointer linear amplicon counting, and 4 dimers |
 
-For Python-specific implementation optimisations, constant-factor fast paths,
-and caching space trade-offs, see
-[Algorithms Implementation Guide §8](algorithms_implementation.md#8-implementation-optimisations-and-space-trade-offs).
+These bounds describe the algorithms without caching or pruning. For the cost of
+the actual implementation (worst case versus typical case, memoisation
+conditions, measured scaling, and memory), see
+[Algorithms Implementation Guide §8](algorithms_implementation.md#8-implemented-complexity-and-memory-behaviour).
 
 ______________________________________________________________________
 

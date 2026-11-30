@@ -22,7 +22,7 @@ This is the documentation directory for **AmplifyP**.
    formulations, and algorithmic complexity.
 5. [Algorithms Implementation Guide](algorithms_implementation.md) — Python
    module architecture, data structures, lookup-table optimisations, cooperative
-   async execution, and space trade-offs.
+   async execution, and implemented complexity and memory behaviour.
 6. [Windows Development Environment Setup Guide](windows_setup.md) — For setting
    up the development, testing, and packaging environment on Windows.
 7. [Benchmark Suite](benchmark.md) — Automated performance benchmarks and

@@ -690,24 +690,198 @@ an `_iter_analyse()` iterator on a single-threaded `asyncio` loop:
 
 ______________________________________________________________________
 
-## 8. Implementation Optimisations and Space Trade-offs
+## 8. Implemented Complexity and Memory Behaviour
 
-For the abstract asymptotic time and space complexity of each operation, see
-[algorithms.md §8](algorithms.md#8-algorithmic-complexity). The table below
-summarises the Python-specific auxiliary memory trade-offs and constant-factor
-optimisations implemented in `src/amplifyp/` (using the same symbol definitions:
-$`N`$ template length, $`M`$ primer count, $`L`$ maximum primer length,
-$`O_{\text{tot}}`$ single-primer origins, $`O_p`$ maximum per-primer origins,
-$`D`$ flagged dimers, $`V`$ IUPAC redundancy fold, and $`K_f, K_r`$ truncation
-steps):
+The asymptotic bounds in
+[algorithms.md §8](algorithms.md#8-algorithmic-complexity) describe each
+algorithm in isolation. The implementation changes the real cost in three ways,
+which this section documents:
 
-| Python Entry Point                       | Implementation Auxiliary Space                                                                 | Concrete Optimisation Mechanism                                                                                                                  |
-| :--------------------------------------- | :--------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Repliconf.search()` / `iter_search()`   | $`O(N + L + O_{\text{tot}})`$ plus bounded 128-entry `L × 256` LRU cache                       | Content-hashed `@lru_cache` scoring tables, lazy `template_seq` byte scan, C-level `translate`/`find` `3'` pre-filter & suffix-max pruning       |
-| `PCR.predict_amplicons()`                | $`O(N + M L + F + R + A L_{\text{amp}})`$ (shares cached template bytes across all primers)    | Shared `DNA.seq_upper_bytes`/`comp_upper_bytes`, inline `DirIdx` score cache (skips `ReplicationOrigin` & `template_seq`), `DNA.concat_slices()` |
-| `calculate_dimer_stats()`                | $`O(L)`$ on ASCII fast path (`b1_rev`, `b2` copies) / $`O(1)`$ on non-ASCII fallback           | Cached `256 × 256` `BasePairWeightsTbl.ascii_lut` (shared `zero_row`) with split negative/non-negative `bytes` `zip` loops                       |
-| `PrimerDimerGenerator.analyse_primers()` | $`O(M^2 + D)`$ (adds sequence-pair memoisation dict over $`O(D)`$ abstract output space)       | Memoisation by ordered `(s1, s2)` uppercase sequence pairs and pre-extracted `(primer, len, seq_upper)` tuples                                   |
-| `calculate_tm()`                         | $`O(L)`$ (canonical `seq[::-1].translate(...)` check) / $`O(1)`$ (Lander / Amplify 4)          | Import-time tuple tables `_NN_THERMO_DATA_TUPLE` & `_IUPAC_NN_THERMO_DATA_TUPLE` for `itertools.pairwise`, log-space redundancy                  |
-| `calculate_tm_range()`                   | $`O(V + L)`$ (materialises `tms` list for $`V \le 4096`$) / $`O(L)`$ (DP backpointers above)   | Exact `itertools.product` enumeration up to `4,096`; 4-state `O(L)` Gibbs free-energy DP (`_select_dp_sequence`) above the cap                   |
-| `PrimerDesigner1D`                       | $`O(K_f + N + L)`$ (stores retained `PrimerDimer`s and optional origin counts)                 | Early self-dimer pruning skips `Repliconf` scan on failed candidates; chunked `iter_search()` cancellation every 4,096 positions                 |
-| `PrimerDesigner2D`                       | $`O(K_f K_r)`$ plus $`O(K_r)`$ `rev_dimer_cache` and $`O(N + (K_f + K_r) O_p)`$ `origin_cache` | Per-primer `origin_cache` ($`\le K_f + K_r`$ scans) & `rev_dimer_cache`, two-pointer `_count_linear_amplicons`, `MAX` row/col/pair pruning       |
+1. **Pruning** makes typical cost differ from worst-case cost (origin scanning).
+2. **Caches and memoisation** turn repeated work into reuse, but only under
+   specific conditions (scoring tables, origin scans, dimer pairs).
+3. **Fast paths** change constants and transient memory (byte buffers, lookup
+   tables, retained result objects).
+
+Symbols follow [algorithms.md §8](algorithms.md#8-algorithmic-complexity), plus
+$`U \le M`$ for the number of distinct uppercase primer sequences and $`c_P`$
+for the primability cutoff.
+
+> [!NOTE]
+> Timings below come from ad-hoc micro-benchmarks (CPython 3.13.5, Linux, single
+> thread, uniform random `ACGT` templates and primers, best of 2–3 runs). Treat
+> absolute values as indicative of one machine; the scaling shape and the
+> conditions under which an optimisation applies are the point. The maintained
+> benchmark suite is described in [benchmark.md](benchmark.md).
+
+### 8.1 Origin Scan (`Repliconf.iter_search`)
+
+**Fixed cost per call.** Each call builds a `_SettingsWrapper` key (sorting the
+~90-entry base-pair table) and looks up `_get_scoring_tables`. On a cache miss
+the tables cost $`O(256 L)`$ time to build; on a hit they are free. For
+`N = 1 kb`, `L = 20`, the first call took ≈ 0.43 ms and a repeat ≈ 0.20 ms. Each
+strand also allocates one padded byte buffer of $`O(N + L)`$ (the cached
+`seq_upper_bytes`/`comp_upper_bytes` are copied once into it); this is
+transient.
+
+**Worst case: $`\Theta(N L)`$ time and $`\Theta(N)`$ retained origins.** When
+nearly every window matches (for example a poly-A template with a poly-A
+primer), no window is pruned. Measured at `N = 20 kb`:
+
+| `L`          |     10 |     20 |     40 |     80 |
+| :----------- | -----: | -----: | -----: | -----: |
+| Time (ms)    |   22.7 |   37.5 |   68.5 |  122.8 |
+| Origins kept | 19,994 | 19,992 | 19,984 | 19,959 |
+
+That is linear in `L` at ≈ 75 ns per inner-loop iteration, and the origin list
+(`DirIdx` objects) grows to $`\Theta(N)`$.
+
+**Typical case: $`O(N)`$ with an `L`-independent constant.** A window is
+abandoned as soon as the weight lost to mismatches exceeds the slack
+$`(1 - c_P)\,\text{prim\_denom}`$ (the suffix-maximum bound). For unrelated
+templates the expected number of positions examined per window is therefore a
+small constant, not $`L`$. Measured (random template, `L = 20`): 3.6, 7.2, 14.7,
+and 28.7 ms for `N` = 20 k, 40 k, 80 k, 160 k, i.e. a steady ≈ 180 ns per base.
+At `N = 100 kb`, `L = 40` and `L = 80` cost the same (45.9 and 48.2 ms).
+
+**The C-level `3'` pre-filter has a cliff.** `k0_mask[b]` is set when the weight
+lost at the `3'`-terminal base, $`m_0\bigl(M(p_0) - S(p_0, b)\bigr)`$, stays
+within the slack. For an all-canonical primer with default weights a `3'`
+mismatch loses $`30 \cdot 100 = 3000`$, which is fatal exactly when
+$`3000 > 0.2\,\text{prim\_denom}`$, that is $`100\,(114 + L) < 15000`$, or
+$`L \le 35`$. Measured `good_acgt_count` is 1 for `L ≤ 35` and 4 for `L ≥ 36`.
+
+| Regime                                             | Condition                                       | `N = 100 kb` cost |
+| :------------------------------------------------- | :---------------------------------------------- | ----------------: |
+| Pre-filter active (`translate` + `find`)           | `good_acgt_count ≤ 2` (`L ≤ 35`)                |      17.7–18.5 ms |
+| Pre-filter inactive (every window enters the loop) | `L ≥ 36`, or a degenerate `3'` base such as `V` |          40–78 ms |
+
+So lengthening a primer past 35 nt, or ending it in a degenerate base, makes a
+scan ≈ 2.5× slower even though the asymptotic bound is unchanged.
+
+**Cooperative latency.** `iter_search` yields every `chunk_size = 4096` windows.
+Typical latency between yields is ≈ 4096 × 0.18 µs ≈ 0.7 ms (`L = 20`); in the
+poly-A worst case at `L = 80` it is ≈ 4096 × 6 µs ≈ 25 ms.
+
+**Memory.**
+
+- Scoring tables cost ≈ 2.1 KiB per primer base (measured 43.8 KiB at `L = 20`,
+  64.4 KiB at `L = 30`). The LRU holds at most 128 entries, so its ceiling is ≈
+  5.6 MiB (`L = 20`) to ≈ 8.2 MiB (`L = 30`).
+- `Repliconf.template_seq` (two $`O(N + L)`$ strings) is **not** built by a
+  scan. It is created on the first `origin()` call (context rendering,
+  `PCR.collect_primer_bindings`) and then retained for the life of that
+  `Repliconf`.
+
+### 8.2 Amplicon Prediction (`PCR`, `AmpliconGenerator`)
+
+- **Scan reuse.** `Repliconf.origin_db.searched` makes later
+  `predict_amplicons()` calls skip every scan. With `N = 200 kb`, two primers,
+  and 220 amplicons, the first call took ≈ 77.7 ms and the second ≈ 4.0 ms
+  (pairing and assembly only, ≈ 18 µs per amplicon). Removing a primer drops
+  only that primer's scan results.
+- **Per-pair cost.** Quality scoring is $`O(1)`$ when `DirIdx` carries cached
+  primability and stability, and $`O(L)`$ only for hand-built `DirIdx` objects
+  that fall back to `ReplicationOrigin`.
+- **Worst case.** With $`\Theta(N)`$ origins per primer (repeats), the pairing
+  loop is $`\Theta(F R)`$ and $`A`$ can reach $`\Theta(N^2)`$, each product
+  holding up to $`O(N)`$ bases. This is inherent to the output, not an
+  implementation artefact.
+- **Setup.** `PCR.add_primer` uppercases every existing primer sequence to check
+  duplicates, so adding $`M`$ primers costs $`O(M^2 L)`$ in total.
+
+### 8.3 Primer Dimers (`dimer.py`)
+
+**Exact work.** For lengths $`n_1, n_2`$ with $`n_{\min} = \min(n_1, n_2)`$, the
+scan performs $`n_1 n_2 - n_{\min}^2/2 + n_{\min}/2`$ inner iterations (that is
+$`L(L+1)/2`$ for equal lengths). There is no pruning. An equal-length pair of
+distinct primers evaluated with `reorder=True` scans twice. Measured self-dimer
+time:
+
+| `L`       |  10 |  20 |   40 |   80 |   160 |
+| :-------- | --: | --: | ---: | ---: | ----: |
+| Time (µs) | 4.8 | 8.8 | 24.0 | 78.5 | 281.4 |
+
+The ratio approaches 4× per doubling as the quadratic term dominates (≈ 22 ns
+per inner iteration at `L = 160`). Transient memory is $`O(L)`$ of `bytes`
+slices; nothing is retained.
+
+**Lookup table.** `BasePairWeightsTbl.ascii_lut` costs ≈ 69 KiB per weight table
+(measured), is built on first read, and is dropped by any `__setitem__`. Editing
+a table in a loop therefore rebuilds it on the next read.
+
+**Pool screening (`analyse_primers`).** The memo is keyed by the ordered
+uppercase pair, so it only hits when the same sequence is added more than once:
+
+| `M`                      |  25 |   50 |  100 |   200 |
+| :----------------------- | --: | ---: | ---: | ----: |
+| Distinct primers (ms)    | 5.1 | 20.4 | 82.9 | 336.1 |
+| Identical sequences (ms) | 0.0 |  0.1 |  0.5 |  12.0 |
+
+For distinct primers the memo never hits, cost is $`\Theta(M^2 L^2)`$ (a clean
+4× per doubling of `M`, ≈ 17 µs per pair at `L = 20`), and the dictionary is
+pure overhead. With duplicates, alignment work falls to $`\Theta(U^2 L^2)`$, but
+the pair loop remains $`\Theta(M^2)`$ (≈ 0.6 µs per pair, including result
+construction and sorting for flagged pairs). Memory is $`O(U^2)`$ for the memo
+plus $`O(D)`$ result objects.
+
+### 8.4 Melting Temperature (`melting.py`)
+
+- **Point `Tm`** is $`\Theta(L)`$ per call and is **not memoised** by the
+  library; callers that need it repeatedly must cache it.
+- **Degenerate range** costs ≈ 3 µs per concrete variant at `L = 24`
+  (`V = 1024`: 3.0 ms; `V = 4096`: 12.2 ms). The implemented bound is
+  $`O(\min(V, V_{\max})\,L)`$, which is linear in `L` for the fixed cap
+  $`V_{\max} = 4096`$ but with a large constant. Past the cap the dynamic
+  programme takes over: `V = 16,384` measured 0.05 ms, about three orders of
+  magnitude below the extrapolated exact cost (≈ 49 ms), and the result is
+  flagged `is_approximate`.
+- **Memory** is $`O(\min(V, V_{\max}) + L)`$: the exhaustive branch materialises
+  a list of `Tm` values, whilst the `itertools.product` iterator and the DP
+  backpointers are $`O(L)`$.
+
+### 8.5 Designers (`PrimerDesigner1D`, `PrimerDesigner2D`)
+
+**Template scans.** Both designers scan each distinct primer sequence at most
+once. Counting `Repliconf.iter_search` calls:
+
+| Designer           | Truncation steps | Scans performed | Naive count       |
+| :----------------- | :--------------- | --------------: | :---------------- |
+| `PrimerDesigner1D` | `K = 11`         |              11 | 11                |
+| `PrimerDesigner2D` | `K_f = K_r = 11` |              22 | 242 (`2 K_f K_r`) |
+
+Each scan is $`O(N)`$ typically and $`\Theta(N L)`$ in the worst case
+([§8.1](#81-origin-scan-repliconfiter_search)). Truncated primers are distinct
+sequences, so each adds one LRU entry; a designer with more than 128 distinct
+primers evicts older tables.
+
+**Per-pair cost (2D).** A pair that reaches the dimer stage costs
+$`\Theta(L^2 + O_p)`$: two cross-dimer scans plus two two-pointer amplicon
+counts. Pairs rejected earlier (`MAX` pruning, or an amplicon count outside the
+bounds) skip the cross-dimers. With a random 20 kb template only 21 of 121 pairs
+survived.
+
+**Retained memory.**
+
+| Structure                           | Size                                                |
+| :---------------------------------- | :-------------------------------------------------- |
+| Truncation strings (1D, 2D)         | $`O(K L)`$ (1D), $`O((K_f + K_r) L)`$ (2D)          |
+| Retained `PrimerDimer` objects (1D) | $`O(K L)`$, since each holds a `Primer`             |
+| Retained `PrimerDimers2D` (2D)      | $`O(K_f K_r)`$ worst case; each adds two new dimers |
+| `origin_cache` (2D)                 | $`O((K_f + K_r)\,O_p)`$ origin indices              |
+| `rev_dimer_cache` (2D)              | $`O(K_r)`$ entries                                  |
+
+The 1D designer's retained space is therefore $`O(K L)`$, not $`O(K)`$.
+
+### 8.6 Summary
+
+| Operation             | Abstract bound ([algorithms.md §8](algorithms.md#8-algorithmic-complexity)) | Implemented worst case                                 | Implemented typical case                                       | Retained / peak memory                                                                     |
+| :-------------------- | :-------------------------------------------------------------------------- | :----------------------------------------------------- | :------------------------------------------------------------- | :----------------------------------------------------------------------------------------- |
+| Origin scan           | $`O(N L)`$                                                                  | $`\Theta(N L)`$ time, $`\Theta(N)`$ origins            | $`O(N)`$, `L`-independent constant (≈ 180 ns/base at `L = 20`) | $`O(N + L)`$ transient; LRU ≈ 2.1 KiB × `L` per entry, ≤ 128                               |
+| Amplicon prediction   | $`O(M N L + F R + A L_{\text{amp}})`$                                       | $`\Theta(F R)`$ pairs, up to $`\Theta(N^2)`$ amplicons | Repeat call $`O(F R + A L_{\text{amp}})`$ (77.7 → 4.0 ms)      | $`O(F + R + A L_{\text{amp}})`$; `template_seq` $`O(N + L)`$ per `Repliconf` once rendered |
+| Dimer (one pair)      | $`O(L^2)`$                                                                  | $`n_1 n_2 - n_{\min}^2/2 + n_{\min}/2`$ iterations     | Same (no pruning), ≈ 22 ns per iteration                       | $`O(L)`$ transient; LUT ≈ 69 KiB per table                                                 |
+| Pool screening        | $`O(M^2 L^2 + D \log D)`$                                                   | $`\Theta(M^2 L^2)`$ (all distinct)                     | $`\Theta(M^2) + \Theta(U^2 L^2)`$ with duplicate sequences     | $`O(U^2)`$ memo + $`O(D)`$ results                                                         |
+| Point `Tm`            | $`O(L)`$                                                                    | $`O(L)`$                                               | $`O(L)`$, not memoised                                         | $`O(L)`$ transient                                                                         |
+| Degenerate `Tm` range | $`O(V L)`$ / $`O(L)`$                                                       | $`O(V_{\max} L)`$ (≈ 12 ms at `L = 24`)                | Cliff at the cap (`V = 16,384`: 0.05 ms)                       | $`O(\min(V, V_{\max}) + L)`$                                                               |
+| 1D designer           | $`O(K L^2)`$ / $`O(K(L^2 + N L))`$                                          | As abstract                                            | $`O(K(L^2 + N))`$ with template; failed dimers skip the scan   | $`O(K L)`$ retained                                                                        |
+| 2D designer           | $`O(K_f K_r L^2)`$ / $`O((K_f + K_r) N L + K_f K_r (L^2 + O_p))`$           | As abstract                                            | Exactly $`K_f + K_r`$ scans; pruned pairs skip cross-dimers    | $`O(K_f K_r)`$ results + $`O((K_f + K_r)(L + O_p))`$ caches                                |

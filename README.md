@@ -248,7 +248,7 @@ For more documentation, please refer to:
   formulations, and algorithmic complexity.
 - **[Algorithms Implementation Guide](docs/algorithms_implementation.md)**:
   Python module architecture, data structures, lookup-table optimisations,
-  cooperative async execution, and space trade-offs.
+  cooperative async execution, and implemented complexity and memory behaviour.
 - **[Development Guide](src/README.md)**: Information on setting up development
   dependencies, linters, hot-reload, and Pyodide web builds.
 - **[Benchmark Suite](docs/benchmark.md)**: Guide to running automated core,
