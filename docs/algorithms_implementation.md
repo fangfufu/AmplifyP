@@ -6,8 +6,8 @@ formats, and cooperative async execution that implement **AmplifyP**'s core
 library (`src/amplifyp/`).
 
 For the abstract mathematical models, default scoring matrices, thermodynamic
-equations, and design objectives—independent of Python implementation
-details—see the [Core Algorithms Guide](algorithms.md).
+equations, design objectives, and asymptotic complexity bounds—independent of
+Python implementation details—see the [Core Algorithms Guide](algorithms.md).
 
 ## Module Architecture and Data Flow
 
@@ -690,22 +690,24 @@ an `_iter_analyse()` iterator on a single-threaded `asyncio` loop:
 
 ______________________________________________________________________
 
-## 8. Algorithmic Complexity Summary
+## 8. Implementation Optimisations and Space Trade-offs
 
-Let `N` be the template length, `M` the number of primers, `L` the maximum
-primer length, `F` and `R` the total forward and reverse origins found across
-all primers (`O_tot = F + R` for a single primer, `O_p` the maximum per-primer
-origin count), `A` the number of predicted amplicons of mean length `L_amp`, `D`
-the number of retained primer dimers, `V` the IUPAC redundancy fold of a primer,
-and `K_f`, `K_r` the number of 1D/2D truncation steps:
+For the abstract asymptotic time and space complexity of each operation, see
+[algorithms.md §8](algorithms.md#8-algorithmic-complexity). The table below
+summarises the Python-specific auxiliary memory trade-offs and constant-factor
+optimisations implemented in `src/amplifyp/` (using the same symbol definitions:
+$`N`$ template length, $`M`$ primer count, $`L`$ maximum primer length,
+$`O_{\text{tot}}`$ single-primer origins, $`O_p`$ maximum per-primer origins,
+$`D`$ flagged dimers, $`V`$ IUPAC redundancy fold, and $`K_f, K_r`$ truncation
+steps):
 
-| Operation                                 | Time Complexity                                                                    | Auxiliary Space Complexity                                   | Concrete Implementation Mechanism                                                                                                 |
-| :---------------------------------------- | :--------------------------------------------------------------------------------- | :----------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
-| `Repliconf.search()` (1 primer)           | `O(N · L)`                                                                         | `O(N + L + O_tot)`                                           | `@lru_cache` `L × 256` lookup table, lazy `template_seq` byte scan, C-level `translate`/`find` `3'` pre-filter & suffix-max prune |
-| `PCR.predict_amplicons()` (`M` primers)   | `O(M · N · L + F · R + A · L_amp)`                                                 | `O(N + M · L + F + R + A · L_amp)`                           | Shared cached template bytes, inline `DirIdx` score caching (no `template_seq` build), `DNA.concat_slices()`                      |
-| `calculate_dimer_stats()` (1 primer pair) | `O(L²)`                                                                            | `O(L)` (ASCII fast path) / `O(1)` (fallback)                 | Cached `256 × 256` `BasePairWeightsTbl.ascii_lut` with pre-encoded `bytes` inner `zip` scan                                       |
-| `PrimerDimerGenerator.analyse_primers()`  | `O(M² · L² + D log D)`                                                             | `O(M² + D)`                                                  | Memoisation by ordered `(s_1, s_2)` uppercase sequence pairs                                                                      |
-| `calculate_tm()` (either model)           | `O(L)`                                                                             | `O(L)` (canonical symmetry check) / `O(1)` (Lander/Amplify4) | Pre-keyed dinucleotide tuple tables `_NN_THERMO_DATA_TUPLE` & `_IUPAC_NN_THERMO_DATA_TUPLE`, log-space redundancy scaling         |
-| `calculate_tm_range()` (SantaLucia/Owcz.) | `O(V · L)` (`V ≤ 4096`) / `O(L)` (`V > 4096`)                                      | `O(V + L)` (`V ≤ 4096`) / `O(L)` (`V > 4096`)                | Exact `itertools.product` enumeration up to `4,096`; 4-state `O(L)` Gibbs free-energy DP bounds above the cap                     |
-| `PrimerDesigner1D` (`K_f` steps)          | `O(K_f · L²)` (or `O(K_f · (L² + N · L))` with template)                           | `O(K_f + N + L)`                                             | Early self-dimer pruning skips `Repliconf` scan on failed candidates; chunked `iter_search()` cancellation                        |
-| `PrimerDesigner2D` (`K_f × K_r` grid)     | `O(K_f · K_r · L²)` (or `O((K_f + K_r) · N · L + K_f · K_r · (L² + O_p))` w/ tpl.) | `O(K_f · K_r)` (plus `O(N + (K_f + K_r) · O_p)` w/ template) | Per-primer `origin_cache` (`≤ K_f + K_r` scans) & `rev_dimer_cache`, `O(1)`/two-pointer amplicon counting, `MAX` short-circuit    |
+| Python Entry Point                       | Implementation Auxiliary Space                                                                 | Concrete Optimisation Mechanism                                                                                                                  |
+| :--------------------------------------- | :--------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Repliconf.search()` / `iter_search()`   | $`O(N + L + O_{\text{tot}})`$ plus bounded 128-entry `L × 256` LRU cache                       | Content-hashed `@lru_cache` scoring tables, lazy `template_seq` byte scan, C-level `translate`/`find` `3'` pre-filter & suffix-max pruning       |
+| `PCR.predict_amplicons()`                | $`O(N + M L + F + R + A L_{\text{amp}})`$ (shares cached template bytes across all primers)    | Shared `DNA.seq_upper_bytes`/`comp_upper_bytes`, inline `DirIdx` score cache (skips `ReplicationOrigin` & `template_seq`), `DNA.concat_slices()` |
+| `calculate_dimer_stats()`                | $`O(L)`$ on ASCII fast path (`b1_rev`, `b2` copies) / $`O(1)`$ on non-ASCII fallback           | Cached `256 × 256` `BasePairWeightsTbl.ascii_lut` (shared `zero_row`) with split negative/non-negative `bytes` `zip` loops                       |
+| `PrimerDimerGenerator.analyse_primers()` | $`O(M^2 + D)`$ (adds sequence-pair memoisation dict over $`O(D)`$ abstract output space)       | Memoisation by ordered `(s1, s2)` uppercase sequence pairs and pre-extracted `(primer, len, seq_upper)` tuples                                   |
+| `calculate_tm()`                         | $`O(L)`$ (canonical `seq[::-1].translate(...)` check) / $`O(1)`$ (Lander / Amplify 4)          | Import-time tuple tables `_NN_THERMO_DATA_TUPLE` & `_IUPAC_NN_THERMO_DATA_TUPLE` for `itertools.pairwise`, log-space redundancy                  |
+| `calculate_tm_range()`                   | $`O(V + L)`$ (materialises `tms` list for $`V \le 4096`$) / $`O(L)`$ (DP backpointers above)   | Exact `itertools.product` enumeration up to `4,096`; 4-state `O(L)` Gibbs free-energy DP (`_select_dp_sequence`) above the cap                   |
+| `PrimerDesigner1D`                       | $`O(K_f + N + L)`$ (stores retained `PrimerDimer`s and optional origin counts)                 | Early self-dimer pruning skips `Repliconf` scan on failed candidates; chunked `iter_search()` cancellation every 4,096 positions                 |
+| `PrimerDesigner2D`                       | $`O(K_f K_r)`$ plus $`O(K_r)`$ `rev_dimer_cache` and $`O(N + (K_f + K_r) O_p)`$ `origin_cache` | Per-primer `origin_cache` ($`\le K_f + K_r`$ scans) & `rev_dimer_cache`, two-pointer `_count_linear_amplicons`, `MAX` row/col/pair pruning       |

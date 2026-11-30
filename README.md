@@ -243,12 +243,12 @@ For more documentation, please refer to:
 - **[Python API Guide](docs/api_guide.md)**: A developer guide with code
   snippets demonstrating programmatic PCR simulation, dimer analyses, and Tm
   calculations.
-- **[Core Algorithms Guide](docs/algorithms.md)**: Abstract mathematical models
-  for origin scoring, amplicon prediction, primer dimer alignment, melting
-  temperature thermodynamics, and truncation-based primer design.
+- **[Core Algorithms Guide](docs/algorithms.md)**: Abstract mathematical models,
+  scoring matrices, melting temperature thermodynamics, primer design
+  formulations, and algorithmic complexity.
 - **[Algorithms Implementation Guide](docs/algorithms_implementation.md)**:
   Python module architecture, data structures, lookup-table optimisations,
-  cooperative async execution, and complexity analysis.
+  cooperative async execution, and space trade-offs.
 - **[Development Guide](src/README.md)**: Information on setting up development
   dependencies, linters, hot-reload, and Pyodide web builds.
 - **[Benchmark Suite](docs/benchmark.md)**: Guide to running automated core,
