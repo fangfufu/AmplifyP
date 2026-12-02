@@ -28,13 +28,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: |
-          pip install .[dev,e2e] prek
+          pip install ".[dev,e2e]" prek
       - name: Run pre-commit checks
         env:
           SKIP: pytest,pyright
@@ -45,8 +47,10 @@ jobs:
           pyright
       - name: Build Flet web app (Linux only)
         if: matrix.run-e2e == true
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
         run: |
-          bash ./build_web.sh --base-url /${{ github.event.repository.name }}/
+          bash ./build_web.sh --base-url "/${REPO_NAME}/"
       - name: Run unit tests
         env:
           COVERAGE_FILE: .coverage.basic
