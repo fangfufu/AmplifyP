@@ -48,6 +48,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -73,7 +75,7 @@ jobs:
                   f.write(f"VERSION={version}\n")
       - name: Install dependencies
         run: |
-          pip install .[dev]
+          pip install ".[dev]"
       - name: Build Flet web app
         env:
           REPO_NAME: ${{ github.event.repository.name }}
@@ -119,6 +121,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -144,7 +148,7 @@ jobs:
                   f.write(f"VERSION={version}\n")
       - name: Install dependencies
         run: |
-          pip install .[dev,e2e] prek
+          pip install ".[dev,e2e]" prek
       - name: Build Flet Linux binary
         if: runner.os == 'Linux'
         env:
