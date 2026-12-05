@@ -25,8 +25,10 @@ import json
 import pstats
 import sys
 import time
+import tracemalloc
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -41,6 +43,7 @@ import yaml  # noqa: E402
 from amplifyp.dimer import (  # noqa: E402
     PrimerDimerGenerator,
     calculate_dimer_stats,
+    generate_primer_dimer,
 )
 from amplifyp.dna import (  # noqa: E402
     DNA,
@@ -68,11 +71,16 @@ from amplifyp.io import (  # noqa: E402
     parse_state_yaml,
     serialise_state,
 )
-from amplifyp.melting import calculate_tm  # noqa: E402
+from amplifyp.melting import calculate_tm, calculate_tm_range  # noqa: E402
 from amplifyp.pcr import PCR  # noqa: E402
 from amplifyp.primer_designer_1d import PrimerDesigner1D  # noqa: E402
 from amplifyp.primer_designer_2d import PrimerDesigner2D  # noqa: E402
-from amplifyp.repliconf import Repliconf  # noqa: E402
+from amplifyp.repliconf import (  # noqa: E402
+    Repliconf,
+    _get_scoring_tables,
+    _SettingsWrapper,
+)
+from amplifyp.settings import GLOBAL_REPLICATION_SETTINGS  # noqa: E402
 
 _BASES = "ACGT"
 _DEGEN_ALPHABET = "A" * 20 + "C" * 20 + "G" * 20 + "T" * 20 + "MRWSYKN"
@@ -348,6 +356,269 @@ def _run_core_benchmarks(
     )
 
     return results, profiles
+
+
+def _search_origin_count(template: DNA, primer: Primer) -> int:
+    """Run a full origin scan and return the number of accepted origins."""
+    conf = Repliconf(template, primer)
+    conf.search()
+    return len(conf.origin_db.fwd) + len(conf.origin_db.rev)
+
+
+def _traced_kib(fn: Callable[[], Any]) -> float:
+    """Return memory still allocated after ``fn`` runs, in KiB."""
+    tracemalloc.start()
+    try:
+        fn()
+        current, _ = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    return current / 1024.0
+
+
+def _count_template_scans(fn: Callable[[], Any]) -> int:
+    """Count ``Repliconf.iter_search`` calls made while running ``fn``."""
+    original = Repliconf.iter_search
+    calls = 0
+
+    def counting(self: Repliconf, *args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        return original(self, *args, **kwargs)
+
+    Repliconf.iter_search = counting  # type: ignore[method-assign]
+    try:
+        fn()
+    finally:
+        Repliconf.iter_search = original  # type: ignore[method-assign]
+    return calls
+
+
+def _run_scaling_benchmarks(
+    repeats: int,
+) -> tuple[list[BenchmarkResult], list[tuple[str, str]]]:
+    """Measure how optimised code paths scale with input size.
+
+    These workloads back the figures in ``docs/algorithms_implementation.md``
+    §8. Besides timings, they return non-timing observations (pre-filter
+    activation, origin counts, template scan counts, and cache memory).
+    """
+    results: list[BenchmarkResult] = []
+    notes: list[tuple[str, str]] = []
+    settings_key = _SettingsWrapper(GLOBAL_REPLICATION_SETTINGS)
+
+    # Origin scan: typical case scales with N, not L, once pruning engages.
+    primer_20 = Primer(_make_dna(20, seed=500))
+    for n in (20_000, 40_000, 80_000, 160_000):
+        tpl = DNA(_make_dna(n, seed=501), DNAType.LINEAR)
+        _search_origin_count(tpl, primer_20)
+        results.append(
+            _measure(
+                "scaling",
+                f"Origin scan, random, L=20, N={n // 1000} kb",
+                partial(_search_origin_count, tpl, primer_20),
+                repeats,
+            )
+        )
+
+    tpl_100kb = DNA(_make_dna(100_000, seed=502), DNAType.LINEAR)
+    for length in (10, 20, 40, 80):
+        canonical = Primer(_make_dna(length, seed=510 + length))
+        degenerate = Primer(_make_dna(length - 1, seed=610 + length) + "V")
+        for label, primer in (("canonical", canonical), ("3' V", degenerate)):
+            _search_origin_count(tpl_100kb, primer)
+            results.append(
+                _measure(
+                    "scaling",
+                    f"Origin scan, N=100 kb, L={length}, {label}",
+                    partial(_search_origin_count, tpl_100kb, primer),
+                    repeats,
+                )
+            )
+
+    # Pre-filter activation: good_acgt_count <= 2 enables translate/find.
+    for length in (30, 35, 36, 40):
+        primer_rev = (_make_dna(length - 1, seed=700 + length) + "G")[::-1]
+        tables = _get_scoring_tables(primer_rev, settings_key)
+        notes.append(
+            (
+                f"3' pre-filter, canonical primer L={length}",
+                f"good_acgt_count={tables[6]} "
+                f"({'active' if tables[6] <= 2 else 'inactive'})",
+            )
+        )
+
+    # Worst case: every window matches, so nothing is pruned.
+    tpl_poly_a = DNA("A" * 20_000, DNAType.LINEAR)
+    for length in (10, 20, 40, 80):
+        primer = Primer("A" * length)
+        origins = _search_origin_count(tpl_poly_a, primer)
+        notes.append((f"Poly-A worst case, L={length}", f"origins={origins}"))
+        results.append(
+            _measure(
+                "scaling",
+                f"Origin scan, poly-A worst case, N=20 kb, L={length}",
+                partial(_search_origin_count, tpl_poly_a, primer),
+                repeats,
+            )
+        )
+
+    # Scoring-table LRU: cold call versus cache hit.
+    tpl_1kb = DNA(_make_dna(1_000, seed=503), DNAType.LINEAR)
+
+    def cold_scan() -> None:
+        _get_scoring_tables.cache_clear()
+        _search_origin_count(tpl_1kb, primer_20)
+
+    results.append(
+        _measure(
+            "scaling",
+            "Origin scan, N=1 kb, L=20, cold scoring tables",
+            cold_scan,
+            max(repeats, 5),
+        )
+    )
+    _search_origin_count(tpl_1kb, primer_20)
+    results.append(
+        _measure(
+            "scaling",
+            "Origin scan, N=1 kb, L=20, cached scoring tables",
+            lambda: _search_origin_count(tpl_1kb, primer_20),
+            max(repeats, 5),
+        )
+    )
+
+    # Amplicon prediction: second call reuses every origin scan.
+    seq_200kb = _make_dna(200_000, seed=504)
+    rev_seq = seq_200kb[150_000:150_020][::-1].translate(
+        GLOBAL_COMPLEMENT_TABLE
+    )
+    pcr_primers = [
+        Primer(seq_200kb[1_000:1_020], name="F"),
+        Primer(rev_seq, name="R"),
+    ]
+    tpl_200kb = DNA(seq_200kb, DNAType.LINEAR)
+
+    def fresh_pcr() -> PCR:
+        pcr = PCR(tpl_200kb)
+        pcr.add_primers(pcr_primers)
+        return pcr
+
+    results.append(
+        _measure(
+            "scaling",
+            "PCR, N=200 kb, 2 primers, first predict",
+            lambda: fresh_pcr().predict_amplicons(),
+            repeats,
+        )
+    )
+    warm_pcr = fresh_pcr()
+    warm_pcr.predict_amplicons()
+    results.append(
+        _measure(
+            "scaling",
+            "PCR, N=200 kb, 2 primers, repeat predict",
+            warm_pcr.predict_amplicons,
+            max(repeats, 5),
+        )
+    )
+
+    # Dimer alignment: quadratic in L with no pruning.
+    def self_dimers_100(p: Primer) -> None:
+        for _ in range(100):
+            generate_primer_dimer(p, p)
+
+    for length in (10, 20, 40, 80, 160):
+        primer = Primer(_make_dna(length, seed=800 + length))
+        results.append(
+            _measure(
+                "scaling",
+                f"Self-dimer, L={length} (x100)",
+                partial(self_dimers_100, primer),
+                repeats,
+            )
+        )
+
+    # Pool screening: the memo only helps duplicated sequences.
+    for count in (25, 50, 100, 200):
+        distinct = [
+            Primer(_make_dna(20, seed=900 + i), name=f"D{i}")
+            for i in range(count)
+        ]
+        shared = _make_dna(20, seed=899)
+        identical = [Primer(shared, name=f"I{i}") for i in range(count)]
+        for label, pool in (("distinct", distinct), ("identical", identical)):
+
+            def screen(pool: list[Primer] = pool) -> None:
+                gen = PrimerDimerGenerator()
+                for primer in pool:
+                    gen.add_primer(primer)
+                gen.analyse_primers()
+
+            results.append(
+                _measure(
+                    "scaling",
+                    f"Dimer pool, M={count}, {label} sequences",
+                    screen,
+                    repeats,
+                )
+            )
+
+    # Degenerate Tm range: exhaustive up to the cap, DP above it.
+    for n_count in (3, 5, 6, 7, 9):
+        seq = ("ACGTAC" + "N" * n_count + "GTACGTACGTACGTACGT")[:24]
+        primer = Primer(seq)
+        tm_range = calculate_tm_range(primer)
+        mode = "approx DP" if tm_range.is_approximate else "exact"
+        results.append(
+            _measure(
+                "scaling",
+                f"Tm range, L=24, V={tm_range.variant_count} ({mode})",
+                partial(calculate_tm_range, primer),
+                repeats,
+            )
+        )
+
+    # Designers: each distinct primer sequence is scanned at most once.
+    tpl_20kb = DNA(_make_dna(20_000, seed=505), DNAType.LINEAR)
+    fwd_30 = DNA(_make_dna(30, seed=506))
+    rev_30 = DNA(_make_dna(30, seed=507))
+    scans_1d = _count_template_scans(
+        lambda: PrimerDesigner1D(fwd_30, 20, template=tpl_20kb)
+    )
+    notes.append(("Designer 1D, K=11, N=20 kb", f"template scans={scans_1d}"))
+    kept: list[int] = []
+
+    def run_2d() -> None:
+        kept.append(
+            len(PrimerDesigner2D(fwd_30, 20, rev_30, 20, template=tpl_20kb))
+        )
+
+    scans_2d = _count_template_scans(run_2d)
+    notes.append(
+        (
+            "Designer 2D, K_f=K_r=11, N=20 kb",
+            f"template scans={scans_2d} (naive 2*K_f*K_r=242), "
+            f"pairs kept={kept[0]}/121",
+        )
+    )
+
+    # Memory of the main caches.
+    _get_scoring_tables.cache_clear()
+    for length in (20, 30):
+        primer_rev = _make_dna(length, seed=1000 + length)
+        kib = _traced_kib(
+            partial(_get_scoring_tables, primer_rev, settings_key)
+        )
+        notes.append(
+            (f"Scoring tables, L={length}", f"{kib:.1f} KiB per entry")
+        )
+    lut_table = GLOBAL_REPLICATION_SETTINGS.primer_dimer_scores.copy()
+    lut_table["G", "C"] = lut_table["G", "C"]  # drop any copied LUT
+    lut_kib = _traced_kib(lambda: lut_table.ascii_lut)
+    notes.append(("Dimer ascii_lut, 15x15 table", f"{lut_kib:.1f} KiB"))
+
+    return results, notes
 
 
 def _run_io_benchmarks(repeats: int) -> list[BenchmarkResult]:
@@ -627,9 +898,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--suite",
-        choices=("all", "core", "io", "gui"),
+        choices=("all", "core", "io", "gui", "scaling"),
         default="all",
-        help="Benchmark suite to run (default: all).",
+        help=(
+            "Benchmark suite to run (default: all). 'scaling' is excluded "
+            "from 'all' and must be requested explicitly."
+        ),
     )
     parser.add_argument(
         "--repeats",
@@ -657,7 +931,11 @@ def main(argv: list[str] | None = None) -> int:
     repeats = max(1, args.repeats)
     all_results: list[BenchmarkResult] = []
     profiles: list[tuple[str, str]] = []
+    notes: list[tuple[str, str]] = []
 
+    if args.suite == "scaling":
+        scaling_results, notes = _run_scaling_benchmarks(repeats)
+        all_results.extend(scaling_results)
     if args.suite in ("all", "core"):
         core_results, profiles = _run_core_benchmarks(
             repeats, with_profile=args.profile
@@ -681,6 +959,9 @@ def main(argv: list[str] | None = None) -> int:
                 }
                 for r in all_results
             ],
+            "observations": [
+                {"name": name, "value": value} for name, value in notes
+            ],
         }
         print(json.dumps(payload, indent=2))
         return 0
@@ -695,6 +976,13 @@ def main(argv: list[str] | None = None) -> int:
             current_suite = res.suite
             print(f"[{current_suite.upper()}]")
         print(f"  {res.name:<52} {res.best_ms:10.2f} {res.mean_ms:10.2f}")
+
+    if notes:
+        print("\n" + "=" * 80)
+        print("Observations")
+        print("-" * 80)
+        for name, value in notes:
+            print(f"  {name:<40} {value}")
 
     for title, stats_text in profiles:
         print("\n" + "=" * 80)
