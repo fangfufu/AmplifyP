@@ -24,6 +24,7 @@ import json
 import stat
 import sys
 import tarfile
+import tomllib
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
@@ -131,10 +132,14 @@ def _setup_mock_dist(
 def test_bundle_web_dependencies_real_project_deps(tmp_path: Path) -> None:
     """Verify bundling resolves flet/pyyaml/repath/six and cached msgpack."""
     mod = _load_bundle_module()
+    pyproject_path = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    with pyproject_path.open("rb") as f:
+        project_deps: list[str] = tomllib.load(f)["project"]["dependencies"]
+
     wheel_bytes = b"fake-msgpack-wasm-wheel-bytes"
     dist_dir, pyodide_dir, cache_root = _setup_mock_dist(
         tmp_path,
-        ["flet==1.1.3", "pyyaml==6.0.4"],
+        project_deps,
         lock_packages={
             "msgpack": _msgpack_lock_entry(wheel_bytes),
             "pyyaml": {
