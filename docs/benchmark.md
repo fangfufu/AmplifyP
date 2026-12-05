@@ -74,6 +74,29 @@ Key characteristics:
 | `update_line_numbers 30 kb (10x)`                    | Recomputing line-number gutter indices across a 30 kb wrapped template (10 calls)     |
 | `TemplateInput._update_status_bar 30 kb (50x)`       | Updating the template status bar across 50 cursor positions on a 30 kb template       |
 
+### `scaling` Suite (Opt-In)
+
+The `scaling` suite is excluded from `--suite all` and must be requested
+explicitly (`--suite scaling`). It reproduces the empirical scaling, cache,
+pre-filter, and memory measurements documented in
+[Algorithms Implementation Guide §8](algorithms_implementation.md#8-implemented-complexity-and-memory-behaviour):
+
+- **Origin scan scaling & pruning**: random templates across `N = 20–160 kb`
+  (`L = 20`), `L = 10–80` with canonical vs degenerate `3'` (`V`) bases, poly-A
+  worst-case sweeps (`N = 20 kb`), cold vs cached scoring-table LRU calls, and
+  `3'` pre-filter activation (`good_acgt_count` across `L = 30–40`).
+- **Amplicon prediction reuse**: first vs repeated `PCR.predict_amplicons()` on
+  a 200 kb template.
+- **Dimer alignment & pool memoisation**: self-dimer quadratic scaling
+  (`L = 10–160`) and `PrimerDimerGenerator.analyse_primers()` across
+  `M = 25–200` distinct vs identical primer sequences.
+- **Degenerate `Tm` range**: exhaustive enumeration (`V = 64–4,096`) vs `O(L)`
+  dynamic-programming bounds (`V = 16,384` and `262,144`).
+- **Designer scan counts & cache memory**: `Observations` reporting
+  `Repliconf.iter_search` call counts for `PrimerDesigner1D` /
+  `PrimerDesigner2D`, and `tracemalloc` sizes for scoring tables and
+  `BasePairWeightsTbl.ascii_lut`.
+
 ## How to Run It
 
 Activate the repository virtual environment first:
@@ -91,12 +114,12 @@ python scripts/benchmark.py
 
 ### Command-Line Options
 
-| Option                      | Default | Description                                                                                     |
-| --------------------------- | ------- | ----------------------------------------------------------------------------------------------- |
-| `--suite {all,core,io,gui}` | `all`   | Run a specific suite or all suites                                                              |
-| `--repeats N`               | `3`     | Minimum timed repetitions per workload (fast micro-benchmarks run at least 5 times)             |
-| `--profile`                 | `false` | Print top-12 `cProfile` hotspots sorted by `tottime` for 30 kb multiplex PCR and 5 kb 2D design |
-| `--json`                    | `false` | Emit structured JSON output instead of a formatted text table                                   |
+| Option                              | Default | Description                                                                                          |
+| ----------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `--suite {all,core,io,gui,scaling}` | `all`   | Run a specific suite or `all` (`core`, `io`, `gui`); `scaling` must be requested explicitly          |
+| `--repeats N`                       | `3`     | Minimum timed repetitions per workload (fast micro-benchmarks run at least 5 times)                  |
+| `--profile`                         | `false` | Print top-12 `cProfile` hotspots sorted by `tottime` for 30 kb multiplex PCR and 5 kb 2D design      |
+| `--json`                            | `false` | Emit structured JSON output (including `observations` for `--suite scaling`) instead of a text table |
 
 ### Examples
 
@@ -116,6 +139,12 @@ Export GUI benchmark timings as JSON:
 
 ```bash
 python scripts/benchmark.py --suite gui --repeats 1 --json
+```
+
+Run the scaling and memory behaviour suite:
+
+```bash
+python scripts/benchmark.py --suite scaling --repeats 2
 ```
 
 ## Notes on Interpreting Results

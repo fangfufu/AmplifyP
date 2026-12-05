@@ -708,11 +708,12 @@ $`U \le M`$ for the number of distinct uppercase primer sequences and $`c_P`$
 for the primability cutoff.
 
 > [!NOTE]
-> Timings below come from ad-hoc micro-benchmarks (CPython 3.13.5, Linux, single
-> thread, uniform random `ACGT` templates and primers, best of 2–3 runs). Treat
-> absolute values as indicative of one machine; the scaling shape and the
-> conditions under which an optimisation applies are the point. The maintained
-> benchmark suite is described in [benchmark.md](benchmark.md).
+> Timings and memory figures below can be reproduced with
+> `python scripts/benchmark.py --suite scaling` (see
+> [benchmark.md](benchmark.md)). Values quoted here were recorded on one machine
+> (CPython 3.13.5, Linux, single thread, deterministic synthetic `ACGT`
+> sequences, best of 2–3 runs); treat absolute numbers as indicative and focus
+> on the scaling shape and the conditions under which each optimisation applies.
 
 ### 8.1 Origin Scan (`Repliconf.iter_search`)
 
