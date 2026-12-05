@@ -29,6 +29,20 @@ def reset_global_colour_modes() -> Generator[None, None, None]:
 
 
 @pytest.fixture(scope="session")  # type: ignore[untyped-decorator]
+def base_url(pytestconfig: pytest.Config) -> str | None:
+    """Override base_url with a plain function fixture.
+
+    Avoids pytest-playwright's _BaseUrlFallback instance-method fixture
+    deprecation warning (PytestRemovedIn10Warning) in pytest 9.2+.
+    """
+    return (
+        pytestconfig.getoption("--base-url")
+        or pytestconfig.getini("base_url")
+        or None
+    )
+
+
+@pytest.fixture(scope="session")  # type: ignore[untyped-decorator]
 def browser_context_args(
     browser_context_args: dict[str, Any],
 ) -> dict[str, Any]:
