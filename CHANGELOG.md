@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.34.1](https://github.com/fangfufu/AmplifyP/compare/v1.34.0...v1.34.1) (2026-12-05)
+
+
+### chore
+
+* release 1.34.1 ([6c9eefa](https://github.com/fangfufu/AmplifyP/commit/6c9eefabc1fe26fadd25115841307548cd6c8621))
+
 ## [1.34.0](https://github.com/fangfufu/AmplifyP/compare/v1.33.0...v1.34.0) (2026-11-29)
 
 
