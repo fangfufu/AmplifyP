@@ -32,7 +32,7 @@ optional-dependencies.dev = [
   "pytest-testmon==2.4.1",
   "pytest-playwright==0.10.0",
   "pyright==1.1.414",
-  "prek==0.5.12",
+  "prek==0.6.0",
   "flet-cli==1.1.4",
 ]
 optional-dependencies.e2e = [
