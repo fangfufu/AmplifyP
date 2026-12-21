@@ -15,8 +15,8 @@ and commit texts for copying and following the hyperlinks.
   (`github.com/fangfufu/AmplifyP`).
 - **Full Git SHA**: The full git commit identifier of the source revision the
   application was built from, selectable for copying.
-- **Licence**: A hyperlink labelled **GNU General Public License v3.0
-  (GPL-3.0)** pointing to the project's `LICENSE` file
+- **Licence**: A hyperlink labelled **MIT + NO CLAUDE License (MITNC-1.0)**
+  pointing to the project's `LICENSE` file
   (`github.com/fangfufu/AmplifyP/blob/stable/LICENSE`).
 - **Attribution**: Credits the underlying scientific lineage — **Amplify 4**
   software by William Engels ("This project is based on the original software by

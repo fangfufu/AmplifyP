@@ -79,6 +79,7 @@ echo "==> Copying custom assets to dist..."
 mkdir -p "${DIST_DIR}/images" "${DIST_DIR}/assets/images"
 cp -R "${SCRIPT_DIR}/src/assets/images/"* "${DIST_DIR}/images/" || true
 cp -R "${SCRIPT_DIR}/src/assets/images/"* "${DIST_DIR}/assets/images/" || true
+cp "${SCRIPT_DIR}/src/assets/robots.txt" "${DIST_DIR}/robots.txt"
 
 echo "==> Replacing Flet loading animation with app icon..."
 mkdir -p "${DIST_DIR}/icons"

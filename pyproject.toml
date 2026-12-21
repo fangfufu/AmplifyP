@@ -6,12 +6,14 @@ requires = [
 
 [project]
 name = "amplifyp"
-version = "1.34.1"
+version = "1.34.0"
 description = """\
 Modern Python rewrite of Amplify4 for PCR simulation, \
 amplicon prediction, and primer dimer analysis\
 """
 readme = "README.md"
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
   "flet==1.1.4",
