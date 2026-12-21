@@ -101,7 +101,7 @@ cat << EOF > build/AmplifyP/usr/share/metainfo/io.github.fangfufu.amplifyp.appda
 <component type="desktop-application">
   <id>io.github.fangfufu.amplifyp</id>
   <metadata_license>FSFAP</metadata_license>
-  <project_license>GPL-3.0-or-later</project_license>
+  <project_license>LicenseRef-MITNC-1.0</project_license>
   <name>AmplifyP</name>
   <summary>Simulate PCR and predict DNA amplification products</summary>
   <description>
