@@ -1,5 +1,5 @@
 # Copyright (C) 2026 AmplifyP Contributors
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
 
 """Grid component for displaying 2D quality and overlap results matrix."""
 

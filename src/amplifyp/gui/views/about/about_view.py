@@ -1,5 +1,5 @@
 # Copyright (C) 2026 AmplifyP Contributors
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
 
 """About View for the Flet application."""
 
@@ -129,8 +129,8 @@ class AboutView(ft.ListView):  # type: ignore[misc]
                                             "under the "
                                         ),
                                         ft.TextSpan(
-                                            "MIT + NO CLAUDE License "
-                                            "(MITNC-1.0)",
+                                            "MIT + No Capture License "
+                                            "(MITNC-1.1)",
                                             url="https://github.com/"
                                             "fangfufu/AmplifyP/blob/"
                                             "stable/LICENSE",

@@ -1,5 +1,5 @@
 # Copyright (C) 2026 AmplifyP Contributors
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
 
 """Consolidated data, file I/O, state persistence, and sequence utilities."""
 

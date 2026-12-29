@@ -15,7 +15,7 @@ and commit texts for copying and following the hyperlinks.
   (`github.com/fangfufu/AmplifyP`).
 - **Full Git SHA**: The full git commit identifier of the source revision the
   application was built from, selectable for copying.
-- **Licence**: A hyperlink labelled **MIT + NO CLAUDE License (MITNC-1.0)**
+- **Licence**: A hyperlink labelled **MIT + No Capture License (MITNC-1.1)**
   pointing to the project's `LICENSE` file
   (`github.com/fangfufu/AmplifyP/blob/stable/LICENSE`).
 - **Attribution**: Credits the underlying scientific lineage — **Amplify 4**

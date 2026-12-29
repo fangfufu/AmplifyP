@@ -1,6 +1,6 @@
 # AmplifyP
 
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
 
 AmplifyP is a open source cross-platform program for simulating and testing
 polymerase chain reactions (PCRs). It can be used as a tool for designing
@@ -268,5 +268,5 @@ For more documentation, please refer to:
 
 ## Licence
 
-This project is licensed under MIT + NO CLAUDE License. See the
+This project is licensed under MIT + No Capture License. See the
 [LICENSE](LICENSE) file for details.
