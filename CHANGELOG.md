@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.35.2](https://github.com/fangfufu/AmplifyP/compare/v1.35.1...v1.35.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **deps:** bump the python-dependencies group with 3 updates ([c3996f4](https://github.com/fangfufu/AmplifyP/commit/c3996f43572c954d283c2fbd2ea394c74275896a))
+* **deps:** bump the python-dependencies group with 3 updates ([6ddea19](https://github.com/fangfufu/AmplifyP/commit/6ddea196fefdac70327ababfcdf0c6b9d938d205))
+* **readme:** specify MITNC 1.0 licence details ([bc1bc78](https://github.com/fangfufu/AmplifyP/commit/bc1bc78df5134487428ecf1eb3f39a0e1fadf266))
+
 ## [1.35.1](https://github.com/fangfufu/AmplifyP/compare/v1.35.0...v1.35.1) (2026-12-21)
 
 
