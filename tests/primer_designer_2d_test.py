@@ -1,5 +1,5 @@
 # Copyright (C) 2026 AmplifyP Contributors
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
 
 """Unit tests for the PrimerDesigner2D class and PrimerDimers2D."""
 
